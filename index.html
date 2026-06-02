@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Museum Day</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.all.min.mjs",
+      "onnxruntime-web/webgpu": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.webgpu.min.mjs"
+    }
+  }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=ZCOOL+KuaiLe&family=Ma+Shan+Zheng&family=Long+Cang&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif SC"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            handwriting: ['"ZCOOL KuaiLe"', '"Ma Shan Zheng"', '"Long Cang"', '"Noto Serif SC"', 'cursive'],
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#EDE8E0] min-h-screen flex items-center justify-center p-4 font-handwriting antialiased">
+  <div class="w-[390px] h-[844px] bg-[#F2EFE9] rounded-[32px] shadow-2xl shadow-stone-900/12 overflow-hidden relative border border-stone-200/40 flex-shrink-0" id="app">
+
+    <!-- Status Bar -->
+    <div class="flex items-center justify-between px-6 pt-4 pb-2">
+      <span class="text-[10px] font-semibold text-stone-500 tracking-tight">9:41</span>
+      <div class="flex items-center gap-1">
+        <div class="w-3.5 h-3.5 rounded-full border-2 border-stone-400"></div>
+        <div class="w-0.5 h-2.5 bg-stone-400 rounded-full"></div>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="flex items-center justify-between px-5 pt-1 pb-2">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-[#7C5C3E] flex items-center justify-center cursor-pointer hover:bg-[#6B4F34] transition-colors shadow-sm relative overflow-hidden">
+          <svg width="22" height="22" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" class="relative z-10">
+            <path d="M5 27V13L16 6L27 13V27H20V18H12V27H5Z" fill="#E8DCCF" stroke="#E8DCCF" stroke-width="0.5" stroke-linejoin="round"/>
+            <rect x="12" y="18" width="8" height="9" fill="#7C5C3E"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold font-handwriting text-[#4A3D32] tracking-tight leading-tight">Museum Day</h1>
+          <p class="text-[9px] text-[#B8AFA5] tracking-wide">博物手账</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button class="w-8 h-8 rounded-lg bg-white border border-[#E6E1D8] flex items-center justify-center hover:bg-[#F5F2EB] transition-colors shadow-sm cursor-pointer" onclick="openSearch()">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-[#8C8076]" stroke-width="1.5"></i>
+        </button>
+        <div class="w-8 h-8 rounded-lg bg-[#E0D8CB] flex items-center justify-center cursor-pointer hover:ring-2 ring-[#C49B6C]/30 transition-all">
+          <i data-lucide="user" class="w-4 h-4 text-[#8C8076]" stroke-width="1.5"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calendar Section -->
+    <div class="px-4" id="calendar-section">
+      <!-- Month Navigation + Toggle -->
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-1">
+          <button class="w-7 h-7 rounded-lg hover:bg-white/60 flex items-center justify-center transition-colors cursor-pointer" onclick="navigateMonth(-1)">
+            <i data-lucide="chevron-left" class="w-4 h-4 text-[#8C8076]" stroke-width="1.5"></i>
+          </button>
+          <h2 class="text-[15px] font-semibold text-[#4A3D32] tracking-tight min-w-[100px] text-center font-handwriting" id="monthYearDisplay"></h2>
+          <button class="w-7 h-7 rounded-lg hover:bg-white/60 flex items-center justify-center transition-colors cursor-pointer" onclick="navigateMonth(1)">
+            <i data-lucide="chevron-right" class="w-4 h-4 text-[#8C8076]" stroke-width="1.5"></i>
+          </button>
+        </div>
+        <div class="flex bg-white rounded-lg p-0.5 shadow-sm border border-[#E6E1D8] relative" id="viewToggle">
+          <div class="absolute top-0.5 bottom-0.5 bg-[#7C5C3E] rounded-md shadow-sm transition-all duration-300" id="toggleIndicator" style="left:1px;width:calc(50% - 1px);"></div>
+          <button class="flex-1 px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition-all duration-300 cursor-pointer relative z-10 text-white" data-view="month" onclick="switchView('month')">月</button>
+          <button class="flex-1 px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition-all duration-300 cursor-pointer relative z-10 text-[#8C8076]" data-view="week" onclick="switchView('week')">周</button>
+        </div>
+      </div>
+
+      <!-- Month View -->
+      <div id="monthView" class="view-panel view-active">
+        <!-- Day Headers -->
+        <div class="grid grid-cols-7 mb-1.5">
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">一</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">二</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">三</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">四</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">五</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">六</div>
+          <div class="text-center text-[9px] font-semibold text-[#B8AFA5] tracking-widest py-0.5">日</div>
+        </div>
+        <!-- Card Grid -->
+        <div class="grid grid-cols-7 gap-1" id="monthGrid"></div>
+      </div>
+
+      <!-- Week View -->
+      <div id="weekView" class="view-panel hidden">
+        <div class="flex justify-between px-1 pb-1" id="weekStrip"></div>
+      </div>
+    </div>
+
+    <!-- Section Divider -->
+    <div class="mx-5 my-1.5 flex items-center gap-2">
+      <div class="flex-1 h-px bg-[#E0D8CB]"></div>
+      <div class="w-1 h-1 rounded-full bg-[#C49B6C]/40"></div>
+      <div class="w-1 h-1 rounded-full bg-[#C49B6C]/20"></div>
+      <div class="flex-1 h-px bg-[#E0D8CB]"></div>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="overflow-y-auto px-4 pt-2 pb-24" style="max-height:380px" id="contentArea">
+      <!-- Journal Tab -->
+      <div id="journalTab">
+        <div class="text-center py-14">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm">
+            <i data-lucide="calendar-heart" class="w-7 h-7 text-[#D0C8BC]" stroke-width="1.5"></i>
+          </div>
+          <p class="text-sm text-[#8C8076] font-medium">博物手账</p>
+          <p class="text-xs text-[#C4BDB3] mt-1">记录你的博物馆之旅</p>
+        </div>
+      </div>
+
+      <!-- Stamp Tab -->
+      <div id="stampTab" class="hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[15px] font-semibold text-[#4A3D32] tracking-tight font-handwriting">我的集章</h3>
+          <span class="text-[10px] text-[#8C8076]" id="stampTotal">0 枚</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2" id="stampGrid"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="absolute bottom-4 left-4 right-4">
+      <div class="bg-white/70 backdrop-blur-xl rounded-xl p-1 flex shadow-lg shadow-stone-900/6 border border-[#E6E1D8]/60" id="bottomNav">
+        <button class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer bg-[#7C5C3E] text-white shadow-md" data-tab="journal" onclick="switchTab('journal')">
+          <i data-lucide="calendar-heart" class="w-4 h-4" stroke-width="1.5"></i>
+          <span>手账日历</span>
+        </button>
+        <button class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer text-[#8C8076] hover:text-[#4A3D32]" data-tab="stamp" onclick="switchTab('stamp')">
+          <i data-lucide="stamp" class="w-4 h-4" stroke-width="1.5"></i>
+          <span>集章</span>
+        </button>
+      </div>
+    </div>
+    <!-- FAB -->
+    <button class="absolute bottom-[88px] right-5 w-10 h-10 bg-[#7C5C3E] rounded-xl flex items-center justify-center shadow-lg shadow-[#7C5C3E]/20 hover:bg-[#6B4F34] hover:scale-105 transition-all cursor-pointer z-10" onclick="openAddEntry()">
+      <i data-lucide="plus" class="w-4.5 h-4.5 text-[#E8DCCF]" stroke-width="1.5"></i>
+    </button>
+
+    <!-- Add Entry Modal -->
+    <div id="addEntryModal" class="absolute inset-0 bg-[#4A3D32]/30 backdrop-blur-sm z-50 hidden flex items-end justify-center">
+      <div class="w-full bg-white rounded-t-[32px] p-6 shadow-2xl animate-slide-up max-h-[85vh] overflow-y-auto">
+        <div class="w-8 h-1 bg-[#E0D8CB] rounded-full mx-auto mb-5"></div>
+        <h3 class="text-xl font-semibold text-[#4A3D32] font-handwriting tracking-tight mb-5">新增记录</h3>
+
+        <!-- Step 1: Photo Upload -->
+        <div id="photoUploadArea" class="relative mb-4">
+          <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)">
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelect(event)">
+
+          <!-- Two Options: before photo selected -->
+          <div id="photoOptions" class="flex gap-3">
+            <div onclick="document.getElementById('photoInput').click()" class="flex-1 aspect-[3/4] bg-[#F5F2EB] border-2 border-dashed border-[#D5CEC3] rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-[#C49B6C] hover:bg-[#EDE8E0] transition-all group">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform mb-3">
+                <i data-lucide="image" class="w-6 h-6 text-[#C49B6C]" stroke-width="1.5"></i>
+              </div>
+              <p class="text-sm font-medium text-[#4A3D32]">相册</p>
+              <p class="text-[10px] text-[#B8AFA5] mt-0.5">从相册选择</p>
+            </div>
+            <div onclick="openCamera()" class="flex-1 aspect-[3/4] bg-[#F5F2EB] border-2 border-dashed border-[#D5CEC3] rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-[#C49B6C] hover:bg-[#EDE8E0] transition-all group">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform mb-3">
+                <i data-lucide="camera" class="w-6 h-6 text-[#C49B6C]" stroke-width="1.5"></i>
+              </div>
+              <p class="text-sm font-medium text-[#4A3D32]">拍照</p>
+              <p class="text-[10px] text-[#B8AFA5] mt-0.5">现场拍摄</p>
+            </div>
+          </div>
+
+          <!-- Photo Preview Area: after photo selected -->
+          <div id="photoPreviewArea" class="hidden">
+            <div class="w-full aspect-[4/3] bg-[#F5F2EB] rounded-2xl flex items-center justify-center relative overflow-hidden border border-[#E6E1D8]" id="photoPreviewContainer">
+              <!-- Checkered background for transparent preview -->
+              <div id="checkeredBg" class="absolute inset-0 hidden" style="background-image: repeating-conic-gradient(#E8E4DB 0% 25%, #F5F2EB 0% 50%); background-size: 20px 20px;"></div>
+              <img id="photoPreview" src="" class="relative z-10 max-w-full max-h-full object-contain hidden">
+              <!-- Processing state -->
+              <div id="photoProcessing" class="hidden flex-col items-center gap-3 z-20">
+                <div class="relative">
+                  <div class="w-14 h-14 rounded-2xl border-2 border-[#C49B6C]/30 flex items-center justify-center">
+                    <svg class="animate-spin w-7 h-7 text-[#C49B6C]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"></circle><path class="opacity-70" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                  </div>
+                  <div class="absolute -bottom-0.5 -right-1 w-5 h-5 rounded-full bg-[#C49B6C] flex items-center justify-center shadow-sm">
+                    <svg class="animate-pulse w-3 h-3 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M5 12h14M12 5l7 7-7 7" transform="rotate(90 12 12)"/></svg>
+                  </div>
+                </div>
+                <p class="text-sm text-[#7C5C3E] font-medium">正在提取主体...</p>
+                <p class="text-[10px] text-[#B8AFA5]">智能去除背景杂物</p>
+              </div>
+              <!-- Original photo shown briefly before extraction -->
+              <img id="photoRaw" src="" class="absolute inset-0 w-full h-full object-cover hidden">
+            </div>
+            <!-- Change photo button -->
+            <div class="flex gap-2 mt-2">
+              <button class="flex-1 py-2.5 rounded-xl bg-white border border-[#E6E1D8] text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] hover:bg-[#F5F2EB] transition-all cursor-pointer flex items-center justify-center gap-1.5" onclick="document.getElementById('photoInput').click()">
+                <i data-lucide="image" class="w-3.5 h-3.5" stroke-width="1.5"></i> 重选照片
+              </button>
+              <button class="flex-1 py-2.5 rounded-xl bg-white border border-[#E6E1D8] text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] hover:bg-[#F5F2EB] transition-all cursor-pointer flex items-center justify-center gap-1.5" onclick="openCamera()">
+                <i data-lucide="camera" class="w-3.5 h-3.5" stroke-width="1.5"></i> 重拍
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Form Fields (hidden until photo uploaded) -->
+        <div id="entryFormFields" class="hidden space-y-4">
+          <div>
+            <label class="text-[11px] font-semibold text-[#B8AFA5] tracking-widest uppercase">博物馆名称</label>
+            <div class="flex gap-2 mt-1.5">
+              <input type="text" id="museumNameInput" placeholder="例如：故宫博物院" class="flex-1 px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl text-sm text-[#4A3D32] placeholder-[#C4BDB3] focus:outline-none focus:border-[#C49B6C] focus:ring-2 focus:ring-[#C49B6C]/10 transition-all">
+              <button id="locateMuseumBtn" onclick="openLocatePicker()" class="w-11 h-11 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl flex items-center justify-center cursor-pointer hover:bg-[#EDE8E0] hover:border-[#C49B6C] transition-all flex-shrink-0" title="定位获取博物馆名称">
+                <i data-lucide="map-pin" class="w-4.5 h-4.5 text-[#8C8076]" stroke-width="1.5"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-[#B8AFA5] tracking-widest uppercase">参观日期</label>
+            <input type="date" id="museumDateInput" class="hidden">
+            <div class="flex gap-2 mt-1.5">
+              <div id="dateDisplay" onclick="openIOSPicker()" class="flex-1 flex items-center gap-3 px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl cursor-pointer hover:border-[#C49B6C] hover:bg-white transition-all group">
+                <div class="w-9 h-9 rounded-lg bg-white border border-[#E6E1D8] flex items-center justify-center flex-shrink-0 group-hover:border-[#C49B6C] group-hover:shadow-sm transition-all">
+                  <i data-lucide="calendar" class="w-4.5 h-4.5 text-[#C49B6C]" stroke-width="1.5"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p id="dateDisplayText" class="text-sm text-[#C4BDB3] font-medium">选择参观日期</p>
+                  <p id="dateDisplaySub" class="text-[10px] text-[#C4BDB3] hidden"></p>
+                </div>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-[#C4BDB3] group-hover:text-[#8C8076] transition-colors flex-shrink-0" stroke-width="1.5"></i>
+              </div>
+            </div>
+            <div class="flex gap-2 mt-2">
+              <button onclick="setQuickDate('today')" class="flex-1 py-2 rounded-lg bg-white border border-[#E6E1D8] text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] hover:bg-[#F5F2EB] transition-all cursor-pointer">今天</button>
+              <button onclick="setQuickDate('yesterday')" class="flex-1 py-2 rounded-lg bg-white border border-[#E6E1D8] text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] hover:bg-[#F5F2EB] transition-all cursor-pointer">昨天</button>
+              <button onclick="openIOSPicker()" class="flex-1 py-2 rounded-lg bg-white border border-[#E6E1D8] text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] hover:bg-[#F5F2EB] transition-all cursor-pointer">选择日期</button>
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-[#B8AFA5] tracking-widest uppercase">心得笔记</label>
+            <textarea rows="3" id="museumNoteInput" placeholder="写下你的观展感受..." class="w-full mt-1.5 px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl text-sm text-[#4A3D32] placeholder-[#C4BDB3] focus:outline-none focus:border-[#C49B6C] focus:ring-2 focus:ring-[#C49B6C]/10 transition-all resize-none"></textarea>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-[#B8AFA5] tracking-widest uppercase">评分</label>
+            <div class="flex gap-2 mt-1.5" id="starRating">
+              <button onclick="rateStar(1)" class="star-btn w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[#F5F2EB] transition-colors" data-star="1">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#E0D8CB" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+              <button onclick="rateStar(2)" class="star-btn w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[#F5F2EB] transition-colors" data-star="2">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#E0D8CB" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+              <button onclick="rateStar(3)" class="star-btn w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[#F5F2EB] transition-colors" data-star="3">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#E0D8CB" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+              <button onclick="rateStar(4)" class="star-btn w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[#F5F2EB] transition-colors" data-star="4">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#E0D8CB" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+              <button onclick="rateStar(5)" class="star-btn w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[#F5F2EB] transition-colors" data-star="5">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#E0D8CB" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button id="saveEntryBtn" class="w-full mt-6 py-3.5 bg-[#7C5C3E] text-white rounded-xl text-sm font-semibold tracking-tight hover:bg-[#6B4F34] transition-colors cursor-pointer shadow-md hidden" onclick="saveEntry()">
+          <span id="saveBtnText">保存记录</span>
+          <span id="saveBtnLoading" class="hidden items-center justify-center gap-2">
+            <svg class="animate-spin w-4 h-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+            正在处理照片...
+          </span>
+        </button>
+        <button class="w-full mt-2 py-3 text-[#B8AFA5] text-sm font-medium hover:text-[#8C8076] transition-colors cursor-pointer" onclick="closeAddEntry()">
+          取消
+        </button>
+      </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="absolute inset-0 bg-[#4A3D32]/30 backdrop-blur-sm z-50 hidden flex items-end justify-center">
+      <div class="w-full bg-white rounded-t-[32px] shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div class="w-8 h-1 bg-[#E0D8CB] rounded-full mx-auto mt-4 mb-1"></div>
+        <div id="detailContent"></div>
+      </div>
+    </div>
+
+    <!-- Day Detail Modal -->
+    <div id="dayDetailModal" class="absolute inset-0 bg-[#4A3D32]/30 backdrop-blur-sm z-50 hidden flex items-end justify-center">
+      <div class="w-full bg-[#F2EFE9] rounded-t-[32px] shadow-2xl max-h-[85vh] overflow-y-auto animate-slide-up">
+        <div class="w-8 h-1 bg-[#D5CEC3] rounded-full mx-auto mt-4 mb-1"></div>
+        <!-- Sticky Header -->
+        <div class="sticky top-0 bg-[#F2EFE9]/95 backdrop-blur-sm pt-2 px-6 pb-3 z-10">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-2xl font-semibold text-[#4A3D32] font-handwriting tracking-tight" id="dayDetailDate"></h3>
+              <div class="flex items-center gap-2 mt-1">
+                <p class="text-sm text-[#8C8076]" id="dayDetailWeekday"></p>
+                <span class="text-[10px] text-[#C4BDB3]">·</span>
+                <span class="text-sm font-medium text-[#7C5C3E]" id="dayDetailCount"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button class="w-9 h-9 rounded-xl bg-[#7C5C3E] flex items-center justify-center cursor-pointer hover:bg-[#6B4F34] transition-all shadow-sm" onclick="addEntryForDay()">
+                <i data-lucide="plus" class="w-4 h-4 text-[#E8DCCF]" stroke-width="1.5"></i>
+              </button>
+              <button class="w-9 h-9 rounded-xl bg-white border border-[#E6E1D8] flex items-center justify-center cursor-pointer hover:bg-[#EDE8E0] hover:border-[#C49B6C] transition-all shadow-sm" onclick="closeDayDetail()">
+                <i data-lucide="x" class="w-4 h-4 text-[#8C8076]" stroke-width="1.5"></i>
+              </button>
+            </div>
+          </div>
+          <!-- Entry tabs (when multiple entries) -->
+          <div class="flex gap-2 mt-3 overflow-x-auto no-scrollbar" id="dayDetailTabs"></div>
+        </div>
+        <div class="px-5 pb-10" id="dayDetailContent"></div>
+      </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div id="contextMenu" class="fixed z-[100] hidden bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-[#E6E1D8]/80 p-1.5 context-menu min-w-[160px]" style="left:0;top:0;">
+      <button class="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#4A3D32] hover:bg-[#F5F2EB] rounded-xl transition-colors cursor-pointer" onclick="contextAction('share')"><i data-lucide="share-2" class="w-4.5 h-4.5 text-[#8C8076]" stroke-width="1.5"></i> 分享</button>
+      <button class="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#4A3D32] hover:bg-[#F5F2EB] rounded-xl transition-colors cursor-pointer" onclick="contextAction('bookmark')"><i data-lucide="bookmark" class="w-4.5 h-4.5 text-[#C49B6C]" stroke-width="1.5"></i> 收藏</button>
+      <div class="h-px bg-[#E6E1D8] mx-2 my-1"></div>
+      <button class="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#B8412E] hover:bg-[#FFF0EE] rounded-xl transition-colors cursor-pointer" onclick="contextAction('delete')"><i data-lucide="trash-2" class="w-4.5 h-4.5 text-[#B8412E]" stroke-width="1.5"></i> 删除</button>
+    </div>
+
+    <!-- Camera Viewfinder Modal -->
+    <div id="cameraModal" class="absolute inset-0 z-[80] hidden flex flex-col bg-[#1A1410]">
+      <!-- Top bar -->
+      <div class="flex items-center justify-between px-4 py-3">
+        <button class="w-10 h-10 rounded-full bg-white/10 backdrop-blur flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer" onclick="closeCamera()">
+          <i data-lucide="x" class="w-5 h-5 text-white" stroke-width="1.5"></i>
+        </button>
+        <span class="text-xs font-medium text-white/70 tracking-wide">拍摄照片</span>
+        <div class="w-10 h-10"></div>
+      </div>
+      <!-- Viewfinder -->
+      <div class="flex-1 relative bg-black mx-2 rounded-2xl overflow-hidden">
+        <video id="cameraVideo" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
+        <!-- Grid overlay -->
+        <div class="absolute inset-0 pointer-events-none">
+          <div class="absolute inset-0 border-2 border-white/20 rounded-2xl"></div>
+          <div class="absolute top-1/2 left-4 right-4 h-px bg-white/10"></div>
+          <div class="absolute left-1/2 top-4 bottom-4 w-px bg-white/10"></div>
+        </div>
+        <!-- Camera not available -->
+        <div id="cameraError" class="absolute inset-0 hidden flex-col items-center justify-center bg-black/80 rounded-2xl">
+          <div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center mb-4">
+            <i data-lucide="camera-off" class="w-7 h-7 text-white/60" stroke-width="1.5"></i>
+          </div>
+          <p class="text-sm text-white/80 font-medium">无法访问摄像头</p>
+          <p class="text-xs text-white/40 mt-1 mb-4">请检查权限设置后重试</p>
+          <button class="px-5 py-2.5 rounded-xl bg-white/15 text-white text-sm font-medium hover:bg-white/25 transition-colors cursor-pointer" onclick="openCamera()">重试</button>
+        </div>
+      </div>
+      <!-- Capture button -->
+      <div class="flex items-center justify-center py-6">
+        <button id="captureBtn" class="w-[72px] h-[72px] rounded-full border-4 border-white/90 flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-black/40" onclick="capturePhoto()">
+          <div class="w-[58px] h-[58px] rounded-full bg-white"></div>
+        </button>
+      </div>
+      <!-- Flip camera button -->
+      <div class="absolute bottom-8 right-8">
+        <button id="flipCameraBtn" class="w-10 h-10 rounded-full bg-white/10 backdrop-blur flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer" onclick="flipCamera()">
+          <i data-lucide="refresh-cw" class="w-4.5 h-4.5 text-white" stroke-width="1.5"></i>
+        </button>
+      </div>
+      <!-- Flash toggle -->
+      <div class="absolute bottom-8 left-8">
+        <button id="flashBtn" class="w-10 h-10 rounded-full bg-white/10 backdrop-blur flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer" onclick="toggleFlash()">
+          <i data-lucide="zap" class="w-4.5 h-4.5 text-white" stroke-width="1.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- iOS Date Picker -->
+    <div id="iosDatePicker" class="absolute inset-0 z-[70] hidden flex items-end justify-center">
+      <div class="absolute inset-0 bg-black/20" onclick="closeIOSPicker()"></div>
+      <div class="relative w-full max-w-[390px] bg-[#F5F2EB] rounded-t-[20px] shadow-2xl animate-slide-up overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3 bg-[#F5F2EB]/95 backdrop-blur border-b border-[#E6E1D8]/40"><button onclick="closeIOSPicker()" class="text-[15px] text-[#8C8076] px-1 py-1 hover:text-[#4A3D32] transition-colors">取消</button><span class="text-[15px] font-semibold text-[#4A3D32] tracking-tight">选择日期</span><button onclick="confirmIOSPicker()" class="text-[15px] font-semibold text-[#7C5C3E] px-1 py-1 hover:text-[#6B4F34] transition-colors">确定</button></div>
+        <div class="relative h-[216px] flex bg-[#F5F2EB]" id="pickerContainer">
+          <div class="absolute top-1/2 left-3 right-3 h-[40px] -translate-y-1/2 bg-white rounded-lg shadow-sm border border-[#E6E1D8]/40 pointer-events-none z-0"></div>
+          <div class="absolute top-0 left-0 right-0 h-[88px] pointer-events-none z-10" style="background:linear-gradient(to bottom,#F5F2EB 0%,transparent 100%);"></div>
+          <div class="absolute bottom-0 left-0 right-0 h-[88px] pointer-events-none z-10" style="background:linear-gradient(to top,#F5F2EB 0%,transparent 100%);"></div>
+          <div class="flex-1 overflow-y-auto no-scrollbar relative z-[5] picker-wheel" id="yearWheel" data-type="year"></div>
+          <div class="flex-1 overflow-y-auto no-scrollbar relative z-[5] picker-wheel" id="monthWheel" data-type="month"></div>
+          <div class="flex-1 overflow-y-auto no-scrollbar relative z-[5] picker-wheel" id="dayWheel" data-type="day"></div>
+        </div>
+      </div>
+    </div>
+
+
+
+
+
+  </div>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar{display:none}
+    .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+    .animate-slide-up{animation:slideUp 0.35s cubic-bezier(0.16,1,0.3,1)}
+    @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    input[type="date"]::-webkit-calendar-picker-indicator{opacity:0.4;cursor:pointer}
+    .day-card{cursor:pointer;transition:all 0.2s cubic-bezier(0.16,1,0.3,1)}
+    .day-card:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+    .day-card:active{transform:scale(0.95)}
+    .context-menu{animation:popIn 0.18s cubic-bezier(0.16,1,0.3,1)}
+    @keyframes popIn{from{transform:scale(0.85);opacity:0}to{transform:scale(1);opacity:1}}
+    @keyframes stickerDropA{0%{opacity:0;transform:translateY(-80px) translateX(-10px) rotate(-8deg)}55%{opacity:1;transform:translateY(5px) translateX(0) rotate(0deg)}75%{transform:translateY(-4px)}90%{transform:translateY(2px)}100%{transform:translateY(0) translateX(0) rotate(0deg)}}
+    @keyframes stickerDropB{0%{opacity:0;transform:translateY(-55px) translateX(12px) rotate(6deg)}50%{opacity:1;transform:translateY(3px) translateX(0) rotate(0)}70%{transform:translateY(-2px)}85%{transform:translateY(1px)}100%{transform:translateY(0) translateX(0) rotate(0)}}
+    @keyframes stickerDropC{0%{opacity:0;transform:translateY(-100px) translateX(6px) rotate(-4deg)}45%{opacity:1;transform:translateY(6px) translateX(-2px) rotate(0deg)}65%{transform:translateY(-5px)}80%{transform:translateY(2px)}100%{transform:translateY(0) translateX(0) rotate(0deg)}}
+    @keyframes stickerDropD{0%{opacity:0;transform:translateY(-65px) translateX(-14px) rotate(9deg)}52%{opacity:1;transform:translateY(4px) translateX(1px) rotate(-1deg)}72%{transform:translateY(-3px) rotate(0deg)}88%{transform:translateY(1px)}100%{transform:translateY(0) translateX(0) rotate(0deg)}}
+    @keyframes stickerDropE{0%{opacity:0;transform:translateY(-115px) translateX(-3px) rotate(-11deg)}48%{opacity:1;transform:translateY(7px) translateX(-1px) rotate(1deg)}68%{transform:translateY(-6px) rotate(0deg)}84%{transform:translateY(3px)}100%{transform:translateY(0) translateX(0) rotate(0deg)}}
+    @keyframes stickerEmerge{0%{opacity:0;transform:scale(0.6)}25%{opacity:1;transform:scale(1.06)}45%{transform:scale(0.96)}65%{transform:scale(1.015)}80%{transform:scale(0.995)}100%{transform:scale(1)}}
+    .sticker-drop{animation-timing-function:cubic-bezier(0.22,1,0.36,1);animation-fill-mode:both}
+    .sticker-emerge{animation-timing-function:ease-out;animation-fill-mode:both}
+    .picker-wheel{scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+    .picker-wheel::-webkit-scrollbar{display:none}
+    .picker-item{scroll-snap-align:center;height:40px;display:flex;align-items:center;justify-content:center;font-size:17px;color:#C4BDB3;font-weight:400;transition:color 0.15s,font-weight 0.15s;user-select:none;-webkit-user-select:none}
+    .picker-item.selected{color:#4A3D32;font-weight:600}
+    .view-panel{transition:opacity 0.25s ease-out,transform 0.25s ease-out}
+    .view-panel.view-exit{opacity:0;transform:scale(0.96)}
+    .view-panel.hidden{display:none}
+  </style>
+
+  <script>
+    // ============ DATA ============
+    const STORAGE_KEY = 'museum_day_journal';
+    const DEFAULT_JOURNAL_DATA = [
+      { id:1, date:'2026-05-20', museum:'故宫博物院', stamps:['夔龙纹','金瓯永固杯','清明上河图'], rating:5, note:'今天在故宫待了一整天，文华殿的瓷器展览太震撼了。最喜欢那只明代的青花瓷瓶，釉色温润如玉。盖了三个章，每一个都很有分量感。', image:'photo-1565483090382-0b098580594a', color:'#B8412E' },
+      { id:2, date:'2026-05-18', museum:'中国国家博物馆', stamps:['后母戊鼎','四羊方尊'], rating:4, note:'国博的古代中国展厅永远是最爱。后母戊鼎的体量超出想象，站在它面前才真正感受到商周青铜文明的厚重。', image:'photo-1580803284244-e79806b5e12b', color:'#8A95A5' },
+      { id:3, date:'2026-05-15', museum:'陕西历史博物馆', stamps:['镶金兽首玛瑙杯','舞马衔杯银壶','唐三彩'], rating:5, note:'出差顺便逛了陕历博，何家村窖藏文物看得目不暇接。盛唐气象，名不虚传。舞马衔杯纹银壶上那匹马的姿态太优美了。', image:'photo-1565811445225-fd7ad344e77e', color:'#8FA88A' },
+      { id:4, date:'2026-05-12', museum:'上海博物馆', stamps:['大克鼎','缂丝莲塘乳鸭图'], rating:4, note:'上博的青铜器和陶瓷馆展厅设计很棒。大克鼎内壁铭文清晰可见，2900多年前的文字至今可读，太神奇了。', image:'photo-1590638294584-2112f5c5f69e', color:'#B88A8A' },
+      { id:5, date:'2026-05-08', museum:'南京博物院', stamps:['金缕玉衣','竹林七贤砖画'], rating:5, note:'南博的民国馆造景一流，走进去就像穿越了一样。金缕玉衣的金丝在灯光下闪闪发光，汉代工匠的技艺让人叹为观止。', image:'photo-1577086662382-0b098580594a', color:'#9B8A7A' },
+      { id:6, date:'2026-05-05', museum:'河南博物院', stamps:['贾湖骨笛','妇好鸮尊'], rating:4, note:'贾湖骨笛距今8000多年，居然还能吹奏。妇好鸮尊造型太萌了，没想到商代的青铜器也有这么可爱的一面。', image:'photo-1580133330444-30e5a5cffdd7', color:'#7C8C7A' },
+      { id:7, date:'2026-05-02', museum:'三星堆博物馆', stamps:['青铜大立人','黄金面具','青铜神树'], rating:5, note:'三星堆太震撼了！新馆设计非常现代，展陈方式也很前卫。青铜神树有三层楼高，站在它面前仰望真是说不出的感动。黄金面具薄如蝉翼，古蜀文明的灿烂超乎想象。', image:'photo-1590080873046-7a0c5e9c9b4c', color:'#8A9DA8' },
+      { id:8, date:'2026-04-28', museum:'敦煌研究院', stamps:['飞天壁画','九色鹿','藏经洞'], rating:5, note:'敦煌莫高窟——此生必去。亲眼看到那些壁画和雕塑，跟看画册完全两种体验。斑驳的颜料记录着千年的风沙，飞天的姿态依旧婀娜，太美了。', image:'photo-1578202916-5a47fbd1a7e0', color:'#C49B6C' },
+    ];
+    let journalData = [];
+
+    // Morandi palette for stamp cards
+    const morandiColors = [
+      {bg:'bg-[#E8D5C8]', border:'border-[#C17B60]', text:'text-[#8B5E4A]', icon:'dragon'},
+      {bg:'bg-[#D5C8B8]', border:'border-[#9B8A7A]', text:'text-[#6B5C4E]', icon:'landmark'},
+      {bg:'bg-[#D0D5C4]', border:'border-[#8FA88A]', text:'text-[#5C6B58]', icon:'sparkles'},
+      {bg:'bg-[#C8D0D8]', border:'border-[#8A9DA8]', text:'text-[#526B7A]', icon:'gem'},
+      {bg:'bg-[#E0D0C0]', border:'border-[#C49B6C]', text:'text-[#8B6D4A]', icon:'trophy'},
+      {bg:'bg-[#D8C8CC]', border:'border-[#B88A8A]', text:'text-[#7A5C5C]', icon:'scroll'},
+      {bg:'bg-[#CCD0C8]', border:'border-[#7C8C7A]', text:'text-[#4A5A48]', icon:'palette'},
+      {bg:'bg-[#D0C8D5]', border:'border-[#8A95A5]', text:'text-[#556070]', icon:'horse'},
+    ];
+
+    const allStamps = [
+      { id:1, name:'夔龙纹', museum:'故宫博物院', collected:true, date:'05.20', ci:0, rarity:'epic' },
+      { id:2, name:'金瓯永固杯', museum:'故宫博物院', collected:true, date:'05.20', ci:1, rarity:'legendary' },
+      { id:3, name:'清明上河图', museum:'故宫博物院', collected:true, date:'05.20', ci:2, rarity:'legendary' },
+      { id:4, name:'后母戊鼎', museum:'中国国家博物馆', collected:true, date:'05.18', ci:3, rarity:'legendary' },
+      { id:5, name:'四羊方尊', museum:'中国国家博物馆', collected:true, date:'05.18', ci:4, rarity:'epic' },
+      { id:6, name:'镶金兽首玛瑙杯', museum:'陕西历史博物馆', collected:true, date:'05.15', ci:5, rarity:'legendary' },
+      { id:7, name:'舞马衔杯银壶', museum:'陕西历史博物馆', collected:true, date:'05.15', ci:6, rarity:'epic' },
+      { id:8, name:'唐三彩', museum:'陕西历史博物馆', collected:true, date:'05.15', ci:7, rarity:'rare' },
+      { id:9, name:'大克鼎', museum:'上海博物馆', collected:false, ci:null, rarity:'epic' },
+      { id:10, name:'缂丝莲塘乳鸭图', museum:'上海博物馆', collected:false, ci:null, rarity:'epic' },
+      { id:11, name:'金缕玉衣', museum:'南京博物院', collected:false, ci:null, rarity:'legendary' },
+      { id:12, name:'竹林七贤砖画', museum:'南京博物院', collected:false, ci:null, rarity:'epic' },
+      { id:13, name:'贾湖骨笛', museum:'河南博物院', collected:false, ci:null, rarity:'legendary' },
+      { id:14, name:'妇好鸮尊', museum:'河南博物院', collected:false, ci:null, rarity:'epic' },
+      { id:15, name:'青铜大立人', museum:'三星堆博物馆', collected:false, ci:null, rarity:'legendary' },
+      { id:16, name:'黄金面具', museum:'三星堆博物馆', collected:false, ci:null, rarity:'legendary' },
+      { id:17, name:'青铜神树', museum:'三星堆博物馆', collected:false, ci:null, rarity:'legendary' },
+      { id:18, name:'飞天壁画', museum:'敦煌研究院', collected:false, ci:null, rarity:'epic' },
+      { id:19, name:'九色鹿', museum:'敦煌研究院', collected:false, ci:null, rarity:'rare' },
+      { id:20, name:'藏经洞', museum:'敦煌研究院', collected:false, ci:null, rarity:'epic' },
+    ];
+
+    // ============ INDEXEDDB PHOTO STORAGE ============
+    const DB_NAME = 'museum_day_photos';
+    const DB_VERSION = 1;
+    let dbPromise = null;
+
+    function getDB() {
+      if (!window.indexedDB) return Promise.reject(new Error('IndexedDB not available'));
+      if (!dbPromise) {
+        dbPromise = new Promise(function(resolve, reject) {
+          var request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = function(e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('photos')) {
+              db.createObjectStore('photos');
+            }
+          };
+          request.onsuccess = function(e) { resolve(e.target.result); };
+          request.onerror = function(e) { reject(e.target.error); };
+        });
+      }
+      return dbPromise;
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      var parts = dataUrl.split(',');
+      var mime = parts[0].match(/:(.*?);/)[1];
+      var bytes = atob(parts[1]);
+      var buffer = new Uint8Array(bytes.length);
+      for (var i = 0; i < bytes.length; i++) {
+        buffer[i] = bytes.charCodeAt(i);
+      }
+      return new Blob([buffer], { type: mime });
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onloadend = function() { resolve(reader.result); };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function savePhotosToDB(photoMap) {
+      var db = await getDB();
+      return new Promise(function(resolve, reject) {
+        var tx = db.transaction('photos', 'readwrite');
+        var store = tx.objectStore('photos');
+        var keys = Object.keys(photoMap);
+        for (var i = 0; i < keys.length; i++) {
+          var id = keys[i];
+          var blob = dataUrlToBlob(photoMap[id]);
+          store.put({ id: id, blob: blob }, id);
+        }
+        tx.oncomplete = resolve;
+        tx.onerror = function() { reject(tx.error); };
+      });
+    }
+
+    async function loadPhotosFromDB(photoIds) {
+      if (photoIds.length === 0) return {};
+      var db = await getDB();
+      return new Promise(function(resolve) {
+        var tx = db.transaction('photos', 'readonly');
+        var store = tx.objectStore('photos');
+        var result = {};
+        var pending = photoIds.length;
+        for (var i = 0; i < photoIds.length; i++) {
+          (function(id) {
+            var req = store.get(id);
+            req.onsuccess = function() {
+              if (req.result && req.result.blob) {
+                blobToDataUrl(req.result.blob).then(function(dataUrl) {
+                  result[id] = dataUrl;
+                  pending--;
+                  if (pending === 0) resolve(result);
+                });
+              } else {
+                pending--;
+                if (pending === 0) resolve(result);
+              }
+            };
+            req.onerror = function() {
+              pending--;
+              if (pending === 0) resolve(result);
+            };
+          })(photoIds[i]);
+        }
+      });
+    }
+
+    async function deletePhotosFromDB(photoIds) {
+      if (photoIds.length === 0) return;
+      try {
+        var db = await getDB();
+        return new Promise(function(resolve) {
+          var tx = db.transaction('photos', 'readwrite');
+          var store = tx.objectStore('photos');
+          for (var i = 0; i < photoIds.length; i++) {
+            store.delete(photoIds[i]);
+          }
+          tx.oncomplete = resolve;
+          tx.onerror = function() { resolve(); };
+        });
+      } catch(e) {
+        // Ignore deletion errors
+      }
+    }
+
+    // ============ STATE ============
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    let currentView = 'month';
+    let weekOffset = 0;
+    let currentTab = 'journal';
+    let selectedDay = -1;
+    let currentFilterDate = null;
+    let selectedRating = 0;
+
+    // ============ STORAGE ============
+    async function saveToStorage() {
+      try {
+        // Extract data URL photos and save to IndexedDB
+        var photoMap = {};
+        for (var i = 0; i < journalData.length; i++) {
+          var entry = journalData[i];
+          if (entry.stickerImg && entry.stickerImg.indexOf('data:') === 0) {
+            photoMap['photo_' + entry.id] = entry.stickerImg;
+          }
+        }
+        if (Object.keys(photoMap).length > 0) {
+          try {
+            await savePhotosToDB(photoMap);
+          } catch (e) {
+            console.warn('IndexedDB保存照片失败，回退到直接存储', e);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(journalData));
+            } catch (e2) {
+              alert('保存失败！存储空间不足。请清理浏览器数据后重试。');
+            }
+            return;
+          }
+        }
+
+        // Strip photos from localStorage copy, replacing with photo IDs
+        var storageData = journalData.map(function(entry) {
+          if (entry.stickerImg && entry.stickerImg.indexOf('data:') === 0) {
+            var copy = {};
+            for (var k in entry) copy[k] = entry[k];
+            copy.stickerImg = 'photo_' + entry.id;
+            return copy;
+          }
+          return entry;
+        });
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(storageData));
+      } catch (e) {
+        console.warn('保存失败', e);
+        alert('保存失败！请清理浏览器数据后重试。');
+      }
+    }
+
+    async function loadFromStorage() {
+      try {
+        var stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          var parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            // Restore photos from IndexedDB
+            var photoIds = [];
+            for (var i = 0; i < parsed.length; i++) {
+              var e = parsed[i];
+              if (e.stickerImg && e.stickerImg.indexOf('data:') !== 0 && e.stickerImg.indexOf('photo_') === 0) {
+                photoIds.push(e.stickerImg);
+              }
+            }
+
+            if (photoIds.length > 0) {
+              try {
+                var photoMap = await loadPhotosFromDB(photoIds);
+                for (var j = 0; j < parsed.length; j++) {
+                  var entry = parsed[j];
+                  if (entry.stickerImg && photoMap[entry.stickerImg]) {
+                    entry.stickerImg = photoMap[entry.stickerImg];
+                  }
+                }
+              } catch (err) {
+                console.warn('从IndexedDB加载照片失败', err);
+                for (var k = 0; k < parsed.length; k++) {
+                  if (parsed[k].stickerImg && parsed[k].stickerImg.indexOf('photo_') === 0) {
+                    parsed[k].stickerImg = null;
+                  }
+                }
+              }
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('读取存储数据失败', e);
+      }
+      return null;
+    }
+
+    // ============ INIT ============
+    async function init() {
+      const saved = await loadFromStorage();
+      journalData = saved || [];
+      // Ensure all entries have stamps array
+      journalData.forEach(function(entry) {
+        if (!entry.stamps || !Array.isArray(entry.stamps)) {
+          entry.stamps = [entry.museum || '未知博物馆'];
+        }
+      });
+      lucide.createIcons();
+      // Reset to current month view
+      currentFilterDate = null;
+      selectedDay = -1;
+      currentView = 'month';
+      weekOffset = 0;
+      var contentArea = document.getElementById('contentArea');
+      if (contentArea) contentArea.scrollTop = 0;
+      renderCalendar();
+      renderJournalEntries();
+      renderStampCollection();
+      initLongPress();
+      const dateInput = document.getElementById('museumDateInput');
+      if (dateInput) {
+        dateInput.addEventListener('change', updateDateDisplay);
+      }
+      // Eagerly load background removal AI model
+      preloadBgRemoval();
+    }
+
+    // ============ CALENDAR ============
+    function renderCalendar() {
+      renderMonthView();
+      renderWeekView();
+      initLongPress();
+    }
+
+    function renderMonthView() {
+      const grid = document.getElementById('monthGrid');
+      const firstDay = new Date(currentYear, currentMonth, 1);
+      const lastDay = new Date(currentYear, currentMonth + 1, 0);
+      const daysInMonth = lastDay.getDate();
+      let startDayOfWeek = firstDay.getDay();
+      startDayOfWeek = startDayOfWeek === 0 ? 6 : startDayOfWeek - 1;
+
+      document.getElementById('monthYearDisplay').textContent = `${currentYear}年${currentMonth + 1}月`;
+
+      const entriesByDate = {};
+      journalData.forEach(e => { if (!entriesByDate[e.date]) entriesByDate[e.date] = e; });
+
+      let html = '';
+      for (let i = 0; i < startDayOfWeek; i++) {
+        html += '<div></div>';
+      }
+      const today = new Date();
+      const isCurrentMonth = today.getFullYear() === currentYear && today.getMonth() === currentMonth;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const entry = entriesByDate[dateStr];
+        const hasEntry = !!entry;
+        const isToday = isCurrentMonth && today.getDate() === d;
+        const isSelected = d === selectedDay && isCurrentMonth;
+
+        let cardClass = 'day-card w-full aspect-square rounded-lg flex items-center justify-center text-xs font-medium relative ';
+        if (isToday) {
+          cardClass += 'bg-[#7C5C3E] text-white shadow-sm ';
+        } else if (isSelected) {
+          cardClass += 'bg-[#E8DCCF] text-[#7C5C3E] ring-1 ring-[#C49B6C]/40 ';
+        } else if (isCurrentMonth || hasEntry) {
+          cardClass += 'bg-white text-[#4A3D32] border border-[#E6E1D8]/70 shadow-sm ';
+        } else {
+          cardClass += 'bg-white/60 text-[#C4BDB3] border border-[#E6E1D8]/40 ';
+        }
+
+        let stickerHtml = '';
+        if (hasEntry) {
+          const ci = entry.id % morandiColors.length;
+          const c = morandiColors[ci];
+          const seed = (entry.id * 173 + 41) % 100;
+          const sDelay = (seed % 60) * 0.014;
+          const sDuration = 0.3 + (seed % 32) * 0.018;
+          const animNames = ['stickerDropA','stickerDropB','stickerDropC','stickerDropD','stickerDropE'];
+          const sAnim = animNames[entry.id % 5];
+          if (entry.stickerImg) {
+            const rot = ((entry.id * 7) % 16) - 8;
+            stickerHtml = `<div class="absolute inset-0 z-10 flex items-center justify-center sticker-drop" style="animation-name:${sAnim};animation-duration:${sDuration.toFixed(2)}s;animation-delay:${sDelay.toFixed(2)}s;transform: rotate(${rot}deg);"><div class="w-[82%] h-[82%] rounded-full bg-white shadow-lg p-[2px]"><img src="${entry.stickerImg}" class="w-full h-full rounded-full object-cover" alt="sticker"></div></div>`;
+          } else {
+            stickerHtml = `<div class="absolute inset-0 z-10 flex items-center justify-center sticker-drop" style="animation-name:${sAnim};animation-duration:${sDuration.toFixed(2)}s;animation-delay:${sDelay.toFixed(2)}s;"><div class="w-[70%] h-[70%] ${c.bg} border-2 ${c.border} rounded-full flex items-center justify-center shadow-sm"><i data-lucide="${c.icon}" class="w-3.5 h-3.5 ${c.text}" stroke-width="1.5"></i></div></div>`;
+          }
+        }
+
+        html += `<div class="flex flex-col items-center" onclick="selectDay(${d}, '${dateStr}')" oncontextmenu="return false;">
+          <div class="${cardClass} day-card-el" data-date="${dateStr}" data-entry-id="${hasEntry ? entry.id : ''}" data-has-entry="${hasEntry}">
+            ${!hasEntry ? '<span class="' + (isToday ? 'font-semibold' : 'font-medium') + '">' + d + '</span>' : ''}
+            ${hasEntry ? '<i data-lucide="pin" class="absolute -top-1.5 -right-0.5 w-3.5 h-3.5 text-[#C49B6C] drop-shadow-sm rotate-[25deg] z-30" stroke-width="1.5" fill="#C49B6C"></i>' : ''}
+            ${stickerHtml}
+          </div>
+        </div>`;
+      }
+      grid.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function renderWeekView() {
+      const strip = document.getElementById('weekStrip');
+      const today = new Date();
+      const currentDay = today.getDay();
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - (currentDay === 0 ? 6 : currentDay - 1));
+      monday.setDate(monday.getDate() + weekOffset * 7);
+
+      const entriesByDate = {};
+      journalData.forEach(e => { if (!entriesByDate[e.date]) entriesByDate[e.date] = e; });
+
+      const dayNames = ['一','二','三','四','五','六','日'];
+      let html = '';
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const entry = entriesByDate[dateStr];
+        const hasEntry = !!entry;
+        const isToday = d.toDateString() === today.toDateString();
+
+        let dayCardClass = 'w-9 h-9 rounded-lg flex items-center justify-center text-xs font-medium transition-all relative ';
+        if (isToday) {
+          dayCardClass += 'bg-[#7C5C3E] text-white shadow-md ';
+        } else {
+          dayCardClass += 'bg-white text-[#4A3D32] border border-[#E6E1D8]/70 shadow-sm hover:shadow hover:-translate-y-0.5 ';
+        }
+
+        let wsHtml = '';
+        if (hasEntry) {
+          const wci = entry.id % morandiColors.length;
+          const wc = morandiColors[wci];
+          const wseed = (entry.id * 271 + 73) % 100;
+          const wsDelay = (wseed % 35) * 0.014;
+          const wsDuration = 0.5 + (wseed % 20) * 0.018;
+          if (entry.stickerImg) {
+            const wrot = ((entry.id * 7) % 14) - 7;
+            wsHtml = `<div class="absolute inset-0 z-10 flex items-center justify-center sticker-emerge" style="animation-name:stickerEmerge;animation-duration:${wsDuration.toFixed(2)}s;animation-delay:${wsDelay.toFixed(2)}s;transform: rotate(${wrot}deg);"><div class="w-[82%] h-[82%] rounded-full bg-white shadow-lg p-[2px]"><img src="${entry.stickerImg}" class="w-full h-full rounded-full object-cover" alt="sticker"></div></div>`;
+          } else {
+            wsHtml = `<div class="absolute inset-0 z-10 flex items-center justify-center sticker-emerge" style="animation-name:stickerEmerge;animation-duration:${wsDuration.toFixed(2)}s;animation-delay:${wsDelay.toFixed(2)}s;"><div class="w-[78%] h-[78%] ${wc.bg} border-2 ${wc.border} rounded-full flex items-center justify-center shadow-sm"><i data-lucide="${wc.icon}" class="w-3.5 h-3.5 ${wc.text}" stroke-width="1.5"></i></div></div>`;
+          }
+        }
+
+        html += `<div class="flex flex-col items-center gap-1.5 cursor-pointer" onclick="selectDay(${d.getDate()}, '${dateStr}')" oncontextmenu="return false;">
+          <span class="text-[10px] font-semibold text-[#B8AFA5] tracking-wide">${dayNames[i]}</span>
+          <div class="${dayCardClass} day-card-el" data-date="${dateStr}" data-entry-id="${hasEntry ? entry.id : ''}" data-has-entry="${hasEntry}">${wsHtml}${!hasEntry ? '<span>' + d.getDate() + '</span>' : ''}
+            ${hasEntry ? '<i data-lucide="pin" class="absolute -top-1.5 -right-0.5 w-3.5 h-3.5 text-[#C49B6C] drop-shadow-sm rotate-[25deg] z-30" stroke-width="1.5" fill="#C49B6C"></i>' : ''}
+          </div>
+        </div>`;
+      }
+      strip.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function navigateMonth(dir) {
+      if (currentView === 'week') {
+        weekOffset += dir;
+        renderWeekView();
+        updateWeekTitle();
+        renderJournalEntries();
+        return;
+      }
+      currentMonth += dir;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderCalendar();
+      renderJournalEntries();
+    }
+
+    function updateWeekTitle() {
+      const today = new Date();
+      const monday = new Date(today);
+      const currentDay = today.getDay();
+      monday.setDate(today.getDate() - (currentDay === 0 ? 6 : currentDay - 1));
+      monday.setDate(monday.getDate() + weekOffset * 7);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      const fmt = d => `${d.getFullYear()}年${d.getMonth()+1}月`;
+      if (monday.getMonth() === sunday.getMonth()) {
+        document.getElementById('monthYearDisplay').textContent = fmt(monday);
+      } else {
+        document.getElementById('monthYearDisplay').textContent = `${fmt(monday)} - ${fmt(sunday)}`;
+      }
+    }
+
+    function switchView(view) {
+      if (currentView === view) return;
+      const oldView = currentView;
+      currentView = view;
+      weekOffset = 0;
+
+      // Update title
+      if (view === 'month') {
+        document.getElementById('monthYearDisplay').textContent = `${currentYear}年${currentMonth + 1}月`;
+      } else {
+        updateWeekTitle();
+      }
+
+      // Update toggle indicator
+      const indicator = document.getElementById('toggleIndicator');
+      const buttons = document.querySelectorAll('#viewToggle button');
+      buttons.forEach((b, i) => {
+        if (b.dataset.view === view) {
+          b.className = 'flex-1 px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition-all duration-300 cursor-pointer relative z-10 text-white';
+          if (view === 'week') {
+            indicator.style.left = 'calc(50% + 1px)';
+          } else {
+            indicator.style.left = '1px';
+          }
+        } else {
+          b.className = 'flex-1 px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition-all duration-300 cursor-pointer relative z-10 text-[#8C8076] hover:text-[#4A3D32]';
+        }
+      });
+
+      // Animate transition between views
+      const oldPanel = oldView === 'month' ? document.getElementById('monthView') : document.getElementById('weekView');
+      const newPanel = view === 'month' ? document.getElementById('monthView') : document.getElementById('weekView');
+
+      // Exit old view
+      oldPanel.classList.add('view-exit');
+
+      setTimeout(() => {
+        oldPanel.classList.add('hidden');
+        oldPanel.classList.remove('view-exit');
+
+        // Prepare and show new view
+        newPanel.classList.remove('hidden');
+        renderCalendar();
+        renderJournalEntries();
+
+        // Entrance animation
+        newPanel.style.opacity = '0';
+        newPanel.style.transform = view === 'week' ? 'translateX(20px)' : 'translateX(-20px)';
+        requestAnimationFrame(() => {
+          newPanel.style.transition = 'opacity 0.3s ease-out, transform 0.3s cubic-bezier(0.22,1,0.36,1)';
+          newPanel.style.opacity = '1';
+          newPanel.style.transform = 'translateX(0)';
+        });
+
+        // Clean up inline styles after transition
+        setTimeout(() => {
+          newPanel.style.transition = '';
+          newPanel.style.opacity = '';
+          newPanel.style.transform = '';
+          initLongPress();
+        }, 350);
+      }, 200);
+    }
+
+    function selectDay(day, dateStr) {
+      if (currentTab === 'stamp') {
+        selectedDay = day;
+        renderCalendar();
+        openStampDayDetail(dateStr);
+        return;
+      }
+      // Journal tab: set filter for sticker board + open day detail
+      currentFilterDate = dateStr;
+      selectedDay = day;
+      renderCalendar();
+      renderJournalEntries();
+      openDayDetail(dateStr);
+    }
+
+    // ============ DAY DETAIL MODAL ============
+    function openStampDayDetail(dateStr) {
+      const dateObj = new Date(dateStr);
+      const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
+      const dateDisplay = `${dateObj.getFullYear()}年${dateObj.getMonth()+1}月${dateObj.getDate()}日`;
+      const weekdayDisplay = weekdays[dateObj.getDay()];
+      const stampDate = `${String(dateObj.getMonth()+1).padStart(2,'0')}.${String(dateObj.getDate()).padStart(2,'0')}`;
+
+      const stamps = allStamps.filter(s => s.collected && s.date === stampDate);
+
+      document.getElementById('dayDetailDate').textContent = dateDisplay;
+      document.getElementById('dayDetailWeekday').textContent = weekdayDisplay;
+      document.getElementById('dayDetailCount').textContent = stamps.length > 0 ? stamps.length + ' 枚印章' : '';
+      document.getElementById('dayDetailTabs').innerHTML = '';
+
+      const container = document.getElementById('dayDetailContent');
+
+      if (stamps.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16">
+            <div class="w-24 h-24 mx-auto mb-5 rounded-3xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm">
+              <i data-lucide="stamp" class="w-11 h-11 text-[#D5CEC3]" stroke-width="1.5"></i>
+            </div>
+            <p class="text-[17px] font-semibold text-[#4A3D32] font-handwriting">这天还没有集章</p>
+            <p class="text-[13px] text-[#B8AFA5] mt-2 leading-relaxed">去参观博物馆吧<br>收集属于你的印章</p>
+          </div>`;
+      } else {
+        // Group stamps by museum
+        const museums = [...new Set(stamps.map(s => s.museum))];
+        let html = '';
+        museums.forEach(museumName => {
+          const museumStamps = stamps.filter(s => s.museum === museumName);
+          const ci = museumStamps[0].ci !== null ? museumStamps[0].ci : 0;
+          const c = morandiColors[ci];
+          html += `
+            <div class="bg-white rounded-2xl border border-[#E6E1D8]/60 shadow-sm overflow-hidden mb-4">
+              <div class="px-5 py-4 border-b border-[#E6E1D8]/40 flex items-center justify-between">
+                <div>
+                  <h4 class="text-base font-semibold text-[#4A3D32] font-handwriting tracking-tight">${museumName}</h4>
+                  <p class="text-[11px] text-[#B8AFA5] mt-0.5">${museumStamps.length} 枚印章</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl ${c.bg} ${c.border} border flex items-center justify-center">
+                  <i data-lucide="${c.icon}" class="w-5 h-5 ${c.text}" stroke-width="1.5"></i>
+                </div>
+              </div>
+              <div class="p-5">
+                <div class="grid grid-cols-3 gap-3">
+                  ${museumStamps.map(s => {
+                    const sc = morandiColors[s.ci !== null ? s.ci : 0];
+                    return `
+                    <div class="flex flex-col items-center gap-1.5 p-3 bg-[#F5F2EB] rounded-xl border border-[#E6E1D8]/40">
+                      <div class="w-14 h-14 rounded-2xl ${sc.bg} ${sc.border} border-2 flex items-center justify-center shadow-sm">
+                        <i data-lucide="${sc.icon}" class="w-7 h-7 ${sc.text}" stroke-width="1.5"></i>
+                      </div>
+                      <span class="text-[11px] font-medium text-[#4A3D32] text-center leading-tight">${s.name}</span>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+      }
+
+      document.getElementById('dayDetailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDayDetail() {
+      document.getElementById('dayDetailModal').classList.add('hidden');
+      selectedDay = -1;
+      renderCalendar();
+      renderJournalEntries();
+    }
+
+    // ============ STAMP COLLECTION ============
+
+    function renderStampCollection() {
+      const collected = allStamps.filter(function(s) { return s.collected; });
+      const total = allStamps.length;
+      const collectedCount = collected.length;
+
+      document.getElementById('stampTotal').textContent = collectedCount + ' / ' + total + ' 枚';
+
+      const grid = document.getElementById('stampGrid');
+      let gridHtml = '';
+      allStamps.forEach(function(stamp) {
+        if (stamp.collected && stamp.ci !== null) {
+          const c = morandiColors[stamp.ci];
+          gridHtml += '<div class="flex flex-col items-center gap-0.5 cursor-pointer group" onclick="showStampDetail(\'' + stamp.name + '\',\'' + stamp.museum + '\',\'' + stamp.date + '\')"><div class="w-[60px] h-[60px] ' + c.bg + ' border-2 ' + c.border + ' rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 group-hover:shadow-md transition-all relative"><i data-lucide="' + c.icon + '" class="w-5 h-5 ' + c.text + '" stroke-width="1.5"></i></div><span class="text-[9px] font-medium text-[#4A3D32] text-center leading-tight">' + stamp.name + '</span><span class="text-[8px] text-[#B8AFA5]">' + stamp.date + '</span></div>';
+        } else {
+          gridHtml += '<div class="flex flex-col items-center gap-0.5 opacity-50 group cursor-pointer" onclick="showStampDetail(\'' + stamp.name + '\',\'' + stamp.museum + '\',null)"><div class="w-[60px] h-[60px] bg-white border-2 border-dashed border-[#D5CEC3] rounded-xl flex items-center justify-center relative group-hover:border-[#B8AFA5] transition-colors"><i data-lucide="help-circle" class="w-5 h-5 text-[#D5CEC3]" stroke-width="1.5"></i></div><span class="text-[9px] font-medium text-[#B8AFA5] text-center leading-tight">???</span><span class="text-[8px] text-[#D5CEC3]">未发现</span></div>';
+        }
+      });
+      grid.innerHTML = gridHtml;
+      lucide.createIcons();
+    }
+
+    function showStampDetail(name, museum, date) {
+      const collected = date ? '收集于 ' + date : '尚未收集';
+      alert(name + '\n' + museum + '\n' + collected);
+    }
+
+    // ============ TAB SWITCHING ============
+    function switchTab(tab) {
+      if (currentTab === tab) return;
+      currentTab = tab;
+      const buttons = document.querySelectorAll('#bottomNav button');
+      const journalTab = document.getElementById('journalTab');
+      const stampTab = document.getElementById('stampTab');
+      const calendar = document.getElementById('calendar-section');
+      const fab = document.querySelector('#app > button');
+
+      const contentArea = document.getElementById('contentArea');
+      if (tab === 'stamp') {
+        const calendarHeight = calendar.offsetHeight;
+        journalTab.classList.add('hidden');
+        stampTab.classList.remove('hidden');
+        calendar.classList.add('hidden');
+        if (fab) fab.classList.add('hidden');
+        buttons[0].className = 'flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer text-[#8C8076] hover:text-[#4A3D32]';
+        buttons[1].className = 'flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer bg-[#7C5C3E] text-white shadow-md';
+        contentArea.style.maxHeight = (380 + calendarHeight) + 'px';
+        renderStampCollection();
+      } else {
+        journalTab.classList.remove('hidden');
+        stampTab.classList.add('hidden');
+        calendar.classList.remove('hidden');
+        if (fab) fab.classList.remove('hidden');
+        buttons[0].className = 'flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer bg-[#7C5C3E] text-white shadow-md';
+        buttons[1].className = 'flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer text-[#8C8076] hover:text-[#4A3D32]';
+        contentArea.style.maxHeight = '380px';
+        renderJournalEntries();
+      }
+      lucide.createIcons();
+    }
+
+
+
+    // ============ DAY DETAIL MODAL (JOURNAL) ============
+    let dayDetailActiveEntry = 0;
+    let dayDetailEntries = [];
+    let currentDayDetailDate = '';
+
+    function openDayDetail(dateStr) {
+      currentDayDetailDate = dateStr;
+      const entries = journalData.filter(e => e.date === dateStr);
+      dayDetailEntries = entries;
+      const dateObj = new Date(dateStr);
+      const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
+      const dateDisplay = dateObj.getFullYear() + '年' + (dateObj.getMonth()+1) + '月' + dateObj.getDate() + '日';
+      const weekdayDisplay = weekdays[dateObj.getDay()];
+
+      document.getElementById('dayDetailDate').textContent = dateDisplay;
+      document.getElementById('dayDetailWeekday').textContent = weekdayDisplay;
+
+      const container = document.getElementById('dayDetailContent');
+      const tabs = document.getElementById('dayDetailTabs');
+
+      if (entries.length === 0) {
+        document.getElementById('dayDetailCount').textContent = '';
+        tabs.innerHTML = '';
+        container.innerHTML = '<div class="text-center py-16"><div class="w-24 h-24 mx-auto mb-5 rounded-3xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm"><i data-lucide="calendar-heart" class="w-11 h-11 text-[#D5CEC3]" stroke-width="1.5"></i></div><p class="text-[17px] font-semibold text-[#4A3D32] font-handwriting">这一天还没有记录</p><p class="text-[13px] text-[#B8AFA5] mt-2 leading-relaxed">去参观博物馆吧<br>记录下你的足迹与心得</p><button class="mt-6 px-7 py-3 bg-[#7C5C3E] text-white rounded-xl text-sm font-semibold tracking-tight hover:bg-[#6B4F34] transition-colors cursor-pointer shadow-md shadow-[#7C5C3E]/15" onclick="closeDayDetail();openAddEntry();"><i data-lucide="plus" class="w-4 h-4 inline mr-1.5 -mt-0.5" stroke-width="1.5"></i>添加记录</button></div>';
+      } else {
+        dayDetailActiveEntry = 0;
+        document.getElementById('dayDetailCount').textContent = entries.length + ' 条记录';
+        tabs.innerHTML = '';
+        renderDayDetailBoard(entries);
+      }
+
+      document.getElementById('dayDetailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderDayDetailBoard(entries) {
+      const container = document.getElementById('dayDetailContent');
+      let html = '';
+      entries.forEach((entry, i) => {
+        const starsSvg = Array.from({length:5}, (_,si) =>
+          '<svg class="w-3 h-3 ' + (si < entry.rating ? 'text-[#C49B6C]' : 'text-[#E0D8CB]') + '" viewBox="0 0 24 24" fill="' + (si < entry.rating ? '#C49B6C' : '#E0D8CB') + '" stroke="' + (si < entry.rating ? '#C49B6C' : '#E0D8CB') + '" stroke-width="1"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+        ).join('');
+        const rot = ((entry.id * 3) % 10) - 5;
+        html += '<div class="bg-white rounded-2xl border border-[#E6E1D8]/70 shadow-sm overflow-hidden cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col" onclick="openEntryDetail(' + i + ')">';
+        html += '<div class="aspect-[3/4] bg-[#E0D8CB] relative overflow-hidden">';
+        html += '<img src="' + (entry.stickerImg ? entry.stickerImg : 'https://images.unsplash.com/' + entry.image + '?w=200&h=267&fit=crop') + '" class="w-full h-full object-cover" alt="' + entry.museum + '">';
+        html += '<div class="absolute inset-0 bg-gradient-to-t from-[#4A3D32]/60 via-transparent to-transparent"></div>';
+        if (entry.stickerImg) {
+          html += '<div class="absolute top-1 right-1" style="transform: rotate(' + rot + 'deg);"><div class="w-5 h-5 rounded-full bg-white shadow-md p-[1px]"><img src="' + entry.stickerImg + '" class="w-full h-full rounded-full object-cover" alt="sticker"></div></div>';
+        }
+        html += '<div class="absolute bottom-1 left-1 right-1"><h4 class="text-[10px] font-semibold text-white font-handwriting tracking-tight drop-shadow-sm leading-tight truncate">' + entry.museum + '</h4><div class="flex items-center gap-px mt-0.5">' + starsSvg + '</div></div>';
+        html += '</div><div class="p-1.5"><div class="flex flex-wrap gap-0.5">';
+        const stamps4 = entry.stamps || [entry.museum || '未知'];
+        html += stamps4.slice(0,2).map(s => '<span class="inline-block px-1 py-px bg-[#F2EFE9] border border-[#E6E1D8] rounded-[3px] text-[8px] font-medium text-[#7C5C3E] leading-none">' + s + '</span>').join('');
+        if (stamps4.length > 2) html += '<span class="text-[8px] text-[#B8AFA5]">+' + (stamps4.length - 2) + '</span>';
+        html += '</div></div></div>';
+      });
+      container.innerHTML = '<div class="grid grid-cols-4 gap-1.5">' + html + '</div>';
+    }
+
+    function openEntryDetail(idx) {
+      dayDetailActiveEntry = idx;
+      const entries = dayDetailEntries;
+      const entry = entries[idx];
+      const tabs = document.getElementById('dayDetailTabs');
+      if (entries.length > 1) {
+        let tabHtml = entries.map((e, i) =>
+          '<button class="flex-shrink-0 px-4 py-2 rounded-lg text-xs font-semibold tracking-tight transition-all cursor-pointer ' + (i === idx ? 'bg-white text-[#7C5C3E] shadow-sm border border-[#E6E1D8]' : 'text-[#B8AFA5] hover:text-[#8C8076]') + '" onclick="openEntryDetail(' + i + ')">' + e.museum + '</button>'
+        ).join('');
+        tabs.innerHTML = tabHtml;
+      }
+      renderEntryDetail(entry, idx, entries.length);
+      lucide.createIcons();
+    }
+
+    function renderEntryDetail(entry, idx, total) {
+      const container = document.getElementById('dayDetailContent');
+      const starsHtml = Array.from({length:5}, (_,i) =>
+        '<svg class="w-4 h-4 ' + (i < entry.rating ? 'text-[#C49B6C]' : 'text-[#E0D8CB]') + '" viewBox="0 0 24 24" fill="' + (i < entry.rating ? '#C49B6C' : '#E0D8CB') + '" stroke="' + (i < entry.rating ? '#C49B6C' : '#E0D8CB') + '" stroke-width="1"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+      ).join('');
+      let html = '';
+      html += '<button class="flex items-center gap-1.5 text-sm font-medium text-[#8C8076] hover:text-[#4A3D32] transition-colors cursor-pointer mb-4" onclick="renderDayDetailBoard(dayDetailEntries); document.getElementById(\'dayDetailTabs\').innerHTML=\'\';"><i data-lucide="chevron-left" class="w-4 h-4" stroke-width="1.5"></i> 返回全部记录</button>';
+      html += '<div class="rounded-2xl overflow-hidden mb-5 shadow-md relative"><div class="aspect-[4/3] bg-[#E0D8CB] relative">';
+      html += '<img src="' + (entry.stickerImg ? entry.stickerImg : 'https://images.unsplash.com/' + entry.image + '?w=800&h=600&fit=crop') + '" class="w-full h-full object-cover" alt="' + entry.museum + '">';
+      html += '<div class="absolute inset-0 bg-gradient-to-t from-[#4A3D32]/50 via-transparent to-transparent"></div>';
+      html += '<div class="absolute bottom-4 left-4 right-4"><div class="flex items-center gap-1.5 text-white/90 mb-1">' + starsHtml + '</div><h3 class="text-2xl font-semibold text-white font-handwriting tracking-tight drop-shadow-sm">' + entry.museum + '</h3></div></div>';
+      if (idx > 0) html += '<button class="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/80 backdrop-blur rounded-full flex items-center justify-center shadow-md hover:bg-white transition-all cursor-pointer" onclick="openEntryDetail(' + (idx - 1) + ')"><i data-lucide="chevron-left" class="w-4 h-4 text-[#4A3D32]" stroke-width="1.5"></i></button>';
+      if (idx < total - 1) html += '<button class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/80 backdrop-blur rounded-full flex items-center justify-center shadow-md hover:bg-white transition-all cursor-pointer" onclick="openEntryDetail(' + (idx + 1) + ')"><i data-lucide="chevron-right" class="w-4 h-4 text-[#4A3D32]" stroke-width="1.5"></i></button>';
+      html += '</div>';
+      html += '<div class="flex items-center gap-4 mb-5"><div class="flex-1 bg-white rounded-xl px-4 py-3 border border-[#E6E1D8]/60 shadow-sm text-center"><p class="text-[10px] text-[#B8AFA5] font-semibold tracking-widest uppercase mb-0.5">评分</p><div class="flex items-center justify-center gap-0.5">' + starsHtml + '</div></div>';
+      html += '<div class="flex-1 bg-white rounded-xl px-4 py-3 border border-[#E6E1D8]/60 shadow-sm text-center"><p class="text-[10px] text-[#B8AFA5] font-semibold tracking-widest uppercase mb-0.5">编号</p><p class="text-sm font-semibold text-[#4A3D32] font-handwriting">No.' + String(entry.id).padStart(3,'0') + '</p></div>';
+      if (total > 1) html += '<div class="flex-1 bg-white rounded-xl px-4 py-3 border border-[#E6E1D8]/60 shadow-sm text-center"><p class="text-[10px] text-[#B8AFA5] font-semibold tracking-widest uppercase mb-0.5">当天第</p><p class="text-sm font-semibold text-[#4A3D32] font-handwriting">' + (idx + 1) + '/' + total + ' 条</p></div>';
+      html += '</div>';
+      html += '<div class="mb-5"><div class="flex items-center gap-2 mb-3"><div class="w-5 h-5 rounded-md bg-[#C49B6C] flex items-center justify-center"><i data-lucide="pen-line" class="w-3.5 h-3.5 text-white" stroke-width="1.5"></i></div><h4 class="text-[15px] font-semibold text-[#4A3D32] font-handwriting tracking-tight">观展心得</h4></div><div class="bg-white rounded-2xl p-5 border border-[#E6E1D8]/60 shadow-sm"><p class="text-[15px] text-[#5C5247] leading-relaxed font-handwriting">' + entry.note + '</p></div></div>';
+      html += '<div class="flex gap-2"><button class="flex-1 py-3 bg-white border border-[#E6E1D8] rounded-xl text-sm font-semibold text-[#8C8076] hover:bg-[#F5F2EB] hover:text-[#7C5C3E] transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm" onclick="closeDayDetail();openAddEntry();"><i data-lucide="plus" class="w-4 h-4" stroke-width="1.5"></i> 添加记录</button>';
+      html += '<button class="w-12 h-12 bg-white border border-[#E6E1D8] rounded-xl flex items-center justify-center hover:bg-[#F5F2EB] transition-colors cursor-pointer shadow-sm" onclick="shareEntry(' + entry.id + ')"><i data-lucide="share-2" class="w-4.5 h-4.5 text-[#8C8076]" stroke-width="1.5"></i></button>';
+      html += '<button class="w-12 h-12 bg-white border border-[#E6E1D8] rounded-xl flex items-center justify-center hover:bg-[#FFF0EE] hover:border-[#B8412E]/30 transition-colors cursor-pointer shadow-sm group" onclick="deleteDetailEntry(' + entry.id + ')"><i data-lucide="trash-2" class="w-4.5 h-4.5 text-[#B8412E]" stroke-width="1.5"></i></button></div>';
+      container.innerHTML = html;
+    }
+
+    function shareEntry(id) {
+      const entry = journalData.find(e => e.id === id);
+      if (!entry) return;
+      const stamps5 = entry.stamps || [entry.museum || '未知'];
+      const text = entry.museum + ' - ' + entry.date + '\n' + stamps5.join('、') + '\n' + entry.note;
+      if (navigator.share) {
+        navigator.share({ title: entry.museum, text: text });
+      } else {
+        navigator.clipboard.writeText(text).then(function() { alert('已复制到剪贴板'); });
+      }
+    }
+
+    function deleteDetailEntry(id) {
+      const entry = journalData.find(e => e.id === id);
+      if (!entry) return;
+      if (!confirm('确定删除 ' + entry.museum + ' (' + entry.date + ') 的记录吗？')) return;
+      deletePhotosFromDB(['photo_' + id]);
+      const dateStr = entry.date;
+      const idx2 = journalData.findIndex(e => e.id === id);
+      if (idx2 > -1) { journalData.splice(idx2, 1); saveToStorage(); }
+      renderCalendar();
+      renderJournalEntries();
+      renderStampCollection();
+      const remaining = journalData.filter(e => e.date === dateStr);
+      dayDetailEntries = remaining;
+      if (remaining.length === 0) {
+        closeDayDetail();
+      } else {
+        document.getElementById('dayDetailCount').textContent = remaining.length + ' 条记录';
+        document.getElementById('dayDetailTabs').innerHTML = '';
+        renderDayDetailBoard(remaining);
+        lucide.createIcons();
+      }
+    }
+
+    // ============ JOURNAL ENTRIES ============
+    function renderJournalEntries(data) {
+      var container = document.getElementById('journalTab');
+      if (!container) return;
+      var entries = data || journalData;
+
+      // Filter by selected date card, or by current month
+      if (!data) {
+        if (currentFilterDate) {
+          entries = entries.filter(function(e) { return e.date === currentFilterDate; });
+        } else {
+          var monthPrefix = currentYear + '-' + String(currentMonth+1).padStart(2,'0');
+          entries = entries.filter(function(e) { return e.date.indexOf(monthPrefix) === 0; });
+        }
+      }
+
+      if (entries.length === 0) {
+        var emptyMsg = currentFilterDate ? '这一天还没有记录' : (currentMonth+1) + '月还没有记录';
+        var emptySub = currentFilterDate ? '点击右下角 + 添加记录' : '点击右下角 + 添加第一条记录吧';
+        container.innerHTML = '<div class="text-center py-8"><div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white border border-[#E6E1D8] flex items-center justify-center shadow-sm"><i data-lucide="' + (currentFilterDate ? 'calendar' : 'sticker') + '" class="w-6 h-6 text-[#D5CEC3]" stroke-width="1.5"></i></div><p class="text-sm text-[#B8AFA5] font-medium">' + emptyMsg + '</p><p class="text-xs text-[#C4BDB3] mt-1">' + emptySub + '</p>' + (currentFilterDate ? '<button class="mt-3 px-4 py-2 bg-white border border-[#E6E1D8] rounded-lg text-xs font-medium text-[#8C8076] hover:border-[#C49B6C] hover:text-[#7C5C3E] transition-all cursor-pointer" onclick="currentFilterDate=null;selectedDay=-1;renderCalendar();renderJournalEntries();">显示当月</button>' : '') + '</div>';
+        lucide.createIcons();
+        return;
+      }
+
+      var html = '';
+      html += '<div class="bg-white/60 rounded-2xl border border-[#E6E1D8]/60 p-2.5">';
+
+      // Header
+      if (currentFilterDate && !data) {
+        var fd = new Date(currentFilterDate);
+        var fdDisplay = fd.getFullYear() + '年' + (fd.getMonth()+1) + '月' + fd.getDate() + '日';
+        html += '<div class="flex items-center justify-between mb-2 px-0.5"><h3 class="text-[11px] font-semibold text-[#4A3D32] font-handwriting tracking-tight"><i data-lucide="pin" class="w-3 h-3 inline text-[#C49B6C] -mt-0.5 mr-0.5" stroke-width="1.5" fill="#C49B6C"></i>' + fdDisplay + '</h3><div class="flex items-center gap-1"><span class="text-[9px] text-[#B8AFA5] font-medium">' + entries.length + ' 张贴纸</span><button class="w-4 h-4 rounded-md bg-white border border-[#E6E1D8] flex items-center justify-center hover:border-[#C49B6C] transition-colors cursor-pointer" onclick="event.stopPropagation();currentFilterDate=null;selectedDay=-1;renderCalendar();renderJournalEntries();"><i data-lucide="x" class="w-2.5 h-2.5 text-[#B8AFA5]" stroke-width="1.5"></i></button></div></div>';
+      } else {
+        html += '<div class="flex items-center justify-between mb-2 px-0.5"><h3 class="text-[11px] font-semibold text-[#4A3D32] font-handwriting tracking-tight"><i data-lucide="pin" class="w-3 h-3 inline text-[#C49B6C] -mt-0.5 mr-0.5" stroke-width="1.5" fill="#C49B6C"></i> ' + currentYear + '年' + (currentMonth+1) + '月 展示板</h3><span class="text-[9px] text-[#B8AFA5] font-medium">' + entries.length + ' 张贴纸</span></div>';
+      }
+
+      html += '<div class="grid grid-cols-4 gap-1.5">';
+
+      entries.forEach(function(entry, idx) {
+        var ci = entry.id % morandiColors.length;
+        var c = morandiColors[ci];
+        var rot = ((entry.id * 13) % 22) - 11;
+        var scale = 0.85 + (entry.id % 4) * 0.05;
+        var dateObj = new Date(entry.date);
+        var dateDisplay = (dateObj.getMonth()+1) + '/' + dateObj.getDate();
+        var seed = (entry.id * 173 + 41) % 100;
+        var delay = (seed % 60) * 0.014;
+        var duration = 0.3 + (seed % 32) * 0.018;
+        var animNames = ['stickerDropA','stickerDropB','stickerDropC','stickerDropD','stickerDropE'];
+        var animName = animNames[entry.id % 5];
+
+        html += '<div class="flex flex-col items-center gap-0.5 sticker-drop" style="animation-name:' + animName + ';animation-duration:' + duration.toFixed(2) + 's;animation-delay:' + delay.toFixed(2) + 's;">';
+        if (entry.stickerImg) {
+          html += '<div class="w-full aspect-square flex items-center justify-center p-1" style="transform: rotate(' + rot + 'deg) scale(' + scale + ');">';
+          html += '<img src="' + entry.stickerImg + '" class="max-w-[88%] max-h-[88%] object-contain drop-shadow-md transition-all duration-200 hover:drop-shadow-lg hover:scale-110" style="filter: drop-shadow(2px 3px 5px rgba(0,0,0,0.25));" alt="' + entry.museum + '">';
+          html += '</div>';
+        } else {
+          var shapeClass = (entry.id % 3 === 0) ? 'rounded-full' : ((entry.id % 3 === 1) ? 'rounded-[30%_70%_70%_30%/30%_30%_70%_70%]' : 'rounded-[60%_40%_40%_60%/60%_60%_40%_40%]');
+          html += '<div class="w-full aspect-square flex items-center justify-center" style="transform: rotate(' + rot + 'deg) scale(' + scale + ');">';
+          html += '<div class="w-[72%] h-[72%] ' + shapeClass + ' ' + c.bg + ' border-2 ' + c.border + ' shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow-md hover:scale-105" style="filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.12));">';
+          html += '<i data-lucide="' + c.icon + '" class="w-4 h-4 ' + c.text + '" stroke-width="1.5"></i>';
+          html += '</div></div>';
+        }
+        html += '<span class="text-[8px] font-medium text-[#4A3D32] text-center leading-tight truncate w-full">' + entry.museum + '</span>';
+        html += '<span class="text-[7px] text-[#B8AFA5]">' + dateDisplay + '</span>';
+        html += '</div>';
+      });
+
+      html += '</div></div>';
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function filterEntriesByDate(dateStr) {
+      // kept for compatibility, no-op
+    }
+
+    // ============ DETAIL MODAL ============
+    function openDetail(id) {
+      const entry = journalData.find(function(e) { return e.id === id; });
+      if (!entry) return;
+      const modal = document.getElementById('detailModal');
+      const content = document.getElementById('detailContent');
+      const stamps3 = entry.stamps || [entry.museum || '未知'];
+      const stampsHtml = stamps3.map(function(s) { return '<span class="inline-block px-2.5 py-1 bg-[#F2EFE9] border border-[#E6E1D8] rounded-lg text-xs font-medium text-[#7C5C3E]">' + s + '</span>'; }).join('');
+      const starsHtml = Array.from({length:5}, function(_,i) { return '<i data-lucide="star" class="w-4 h-4 ' + (i < entry.rating ? 'text-[#C49B6C]' : 'text-[#E0D8CB]') + '" stroke-width="1.5" ' + (i < entry.rating ? 'fill="#C49B6C"' : 'fill="#E0D8CB"') + '></i>'; }).join('');
+      content.innerHTML = '<div class="relative"><div class="h-52 bg-[#E0D8CB] overflow-hidden"><img src="' + (entry.stickerImg ? entry.stickerImg : 'https://images.unsplash.com/' + entry.image + '?w=800&h=450&fit=crop') + '" class="w-full h-full object-cover" alt="' + entry.museum + '"><div class="absolute inset-0 bg-gradient-to-t from-[#4A3D32]/30 to-transparent"></div></div><button class="absolute top-4 right-4 w-8 h-8 bg-white/80 backdrop-blur rounded-xl flex items-center justify-center cursor-pointer hover:bg-white transition-colors shadow-sm" onclick="closeDetail()"><i data-lucide="x" class="w-4 h-4 text-[#4A3D32]" stroke-width="1.5"></i></button></div><div class="p-6"><div class="flex items-center justify-between mb-2"><h3 class="text-xl font-semibold text-[#4A3D32] font-handwriting tracking-tight">' + entry.museum + '</h3><span class="text-sm text-[#B8AFA5] font-medium">' + entry.date + '</span></div><div class="flex items-center gap-1 mb-4">' + starsHtml + '</div><div class="flex flex-wrap gap-1.5 mb-5">' + stampsHtml + '</div><div class="bg-[#F5F2EB] rounded-2xl p-4 border border-[#E6E1D8]/50"><h4 class="text-[11px] font-semibold text-[#B8AFA5] uppercase tracking-widest mb-2">观展心得</h4><p class="text-sm text-[#5C5247] leading-relaxed">' + entry.note + '</p></div><div class="flex gap-3 mt-5"><button class="flex-1 py-3 bg-[#7C5C3E] text-white rounded-xl text-sm font-semibold tracking-tight hover:bg-[#6B4F34] transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm" onclick="shareEntry(' + entry.id + ')"><i data-lucide="share-2" class="w-4 h-4" stroke-width="1.5"></i> 分享</button><button class="w-12 h-12 border border-[#E6E1D8] rounded-xl flex items-center justify-center hover:bg-[#F5F2EB] transition-colors cursor-pointer"><i data-lucide="heart" class="w-4.5 h-4.5 text-[#B88A8A]" stroke-width="1.5"></i></button><button class="w-12 h-12 border border-[#E6E1D8] rounded-xl flex items-center justify-center hover:bg-[#F5F2EB] transition-colors cursor-pointer"><i data-lucide="bookmark" class="w-4.5 h-4.5 text-[#C49B6C]" stroke-width="1.5"></i></button></div></div>';
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDetail() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    // ============ ADD ENTRY MODAL ============
+    function openAddEntry(prefillDate) {
+      document.getElementById('addEntryModal').classList.remove('hidden');
+      resetEntryForm();
+      var dateToSet = prefillDate;
+      if (!dateToSet && currentFilterDate) {
+        dateToSet = currentFilterDate;
+      } else if (!dateToSet && selectedDay > 0) {
+        dateToSet = currentYear + '-' + String(currentMonth+1).padStart(2,'0') + '-' + String(selectedDay).padStart(2,'0');
+      }
+      if (dateToSet) {
+        document.getElementById('museumDateInput').value = dateToSet;
+        updateDateDisplay();
+      }
+    }
+
+    function addEntryForDay() {
+      const date = currentDayDetailDate;
+      closeDayDetail();
+      openAddEntry(date);
+    }
+
+    function closeAddEntry() {
+      document.getElementById('addEntryModal').classList.add('hidden');
+      stopCamera();
+      document.getElementById('cameraModal').classList.add('hidden');
+      resetEntryForm();
+    }
+
+    function resetEntryForm() {
+      selectedPhotoFile = null;
+      processedPhotoDataUrl = null;
+      document.getElementById('photoInput').value = '';
+      document.getElementById('cameraInput').value = '';
+      document.getElementById('photoOptions').classList.remove('hidden');
+      document.getElementById('photoPreviewArea').classList.add('hidden');
+      document.getElementById('photoPreview').classList.add('hidden');
+      document.getElementById('photoRaw').classList.add('hidden');
+      document.getElementById('checkeredBg').classList.add('hidden');
+      document.getElementById('photoProcessing').classList.add('hidden');
+      document.getElementById('photoProcessing').classList.remove('flex');
+      document.getElementById('entryFormFields').classList.add('hidden');
+      document.getElementById('saveEntryBtn').classList.add('hidden');
+      document.getElementById('museumNameInput').value = '';
+      document.getElementById('museumDateInput').value = '';
+      document.getElementById('museumNoteInput').value = '';
+      document.getElementById('dateDisplayText').textContent = '选择参观日期';
+      document.getElementById('dateDisplayText').className = 'text-sm text-[#C4BDB3] font-medium';
+      document.getElementById('dateDisplaySub').classList.add('hidden');
+      rateStar(0);
+    }
+
+    // ============ iOS DATE PICKER ============
+    let pickerYear = 2026;
+    let pickerMonth = 5;
+    let pickerDay = 15;
+    let pickerWheelsReady = false;
+
+    function openIOSPicker() {
+      const picker = document.getElementById('iosDatePicker');
+      const currentVal = document.getElementById('museumDateInput').value;
+      if (currentVal) {
+        const parts = currentVal.split('-');
+        pickerYear = parseInt(parts[0]);
+        pickerMonth = parseInt(parts[1]);
+        pickerDay = parseInt(parts[2]);
+      } else {
+        const today = new Date();
+        pickerYear = today.getFullYear();
+        pickerMonth = today.getMonth() + 1;
+        pickerDay = today.getDate();
+      }
+      picker.classList.remove('hidden');
+      pickerWheelsReady = false;
+      buildYearWheel();
+      buildMonthWheel();
+      buildDayWheel();
+      requestAnimationFrame(function() {
+        requestAnimationFrame(function() {
+          pickerWheelsReady = true;
+          scrollToValue('yearWheel', pickerYear);
+          scrollToValue('monthWheel', pickerMonth);
+          scrollToValue('dayWheel', pickerDay);
+        });
+      });
+    }
+
+    function closeIOSPicker() {
+      document.getElementById('iosDatePicker').classList.add('hidden');
+    }
+
+    function confirmIOSPicker() {
+      pickerYear = getWheelValue('yearWheel', 2026);
+      pickerMonth = getWheelValue('monthWheel', 5);
+      pickerDay = getWheelValue('dayWheel', 15);
+      const dateStr = pickerYear + '-' + String(pickerMonth).padStart(2,'0') + '-' + String(pickerDay).padStart(2,'0');
+      document.getElementById('museumDateInput').value = dateStr;
+      updateDateDisplay();
+      closeIOSPicker();
+    }
+
+    function buildYearWheel() {
+      const wheel = document.getElementById('yearWheel');
+      let html = buildSpacer();
+      for (let y = 2020; y <= 2030; y++) {
+        html += '<div class="picker-item" data-value="' + y + '">' + y + '年</div>';
+      }
+      html += buildSpacer();
+      wheel.innerHTML = html;
+      wheel.onscroll = function() { if (pickerWheelsReady) markSelected(wheel); };
+    }
+
+    function buildMonthWheel() {
+      const wheel = document.getElementById('monthWheel');
+      let html = buildSpacer();
+      for (let m = 1; m <= 12; m++) {
+        html += '<div class="picker-item" data-value="' + m + '">' + m + '月</div>';
+      }
+      html += buildSpacer();
+      wheel.innerHTML = html;
+      wheel.onscroll = function() {
+        if (pickerWheelsReady) {
+          markSelected(wheel);
+          const newMonth = getWheelValue('monthWheel', pickerMonth);
+          if (newMonth !== pickerMonth) {
+            pickerMonth = newMonth;
+            updateDayWheel();
+          }
+        }
+      };
+    }
+
+    function buildDayWheel() {
+      const wheel = document.getElementById('dayWheel');
+      updateDayWheelContent(wheel);
+      wheel.onscroll = function() { if (pickerWheelsReady) markSelected(wheel); };
+    }
+
+    function updateDayWheel() {
+      const wheel = document.getElementById('dayWheel');
+      const oldDay = pickerDay;
+      updateDayWheelContent(wheel);
+      wheel.onscroll = function() { if (pickerWheelsReady) markSelected(wheel); };
+      const daysInMonth = new Date(pickerYear, pickerMonth, 0).getDate();
+      if (oldDay > daysInMonth) pickerDay = daysInMonth;
+      requestAnimationFrame(function() {
+        scrollToValue('dayWheel', pickerDay);
+      });
+    }
+
+    function updateDayWheelContent(wheel) {
+      const daysInMonth = new Date(pickerYear, pickerMonth, 0).getDate();
+      let html = buildSpacer();
+      for (let d = 1; d <= daysInMonth; d++) {
+        html += '<div class="picker-item" data-value="' + d + '">' + d + '日</div>';
+      }
+      html += buildSpacer();
+      wheel.innerHTML = html;
+    }
+
+    function buildSpacer() {
+      let s = '';
+      for (let i = 0; i < 8; i++) { s += '<div class="picker-item" style="visibility:hidden">&nbsp;</div>'; }
+      return s;
+    }
+
+    function scrollToValue(wheelId, value) {
+      const wheel = document.getElementById(wheelId);
+      const items = wheel.querySelectorAll('.picker-item[data-value]');
+      for (let i = 0; i < items.length; i++) {
+        if (parseInt(items[i].dataset.value) === value) {
+          const scrollTop = items[i].offsetTop - wheel.offsetHeight / 2 + items[i].offsetHeight / 2;
+          wheel.scrollTop = scrollTop;
+          markSelected(wheel);
+          return;
+        }
+      }
+    }
+
+    function getWheelValue(wheelId, fallback) {
+      const wheel = document.getElementById(wheelId);
+      const wheelRect = wheel.getBoundingClientRect();
+      const wheelCenter = wheelRect.top + wheelRect.height / 2;
+      const items = wheel.querySelectorAll('.picker-item[data-value]');
+      let closest = null;
+      let minDist = Infinity;
+      for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        const dist = Math.abs(center - wheelCenter);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = items[i];
+        }
+      }
+      return closest ? parseInt(closest.dataset.value) : fallback;
+    }
+
+    function markSelected(wheel) {
+      const items = wheel.querySelectorAll('.picker-item[data-value]');
+      for (let i = 0; i < items.length; i++) { items[i].classList.remove('selected'); }
+      const wheelRect = wheel.getBoundingClientRect();
+      const wheelCenter = wheelRect.top + wheelRect.height / 2;
+      let closest = null;
+      let minDist = Infinity;
+      for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        const dist = Math.abs(center - wheelCenter);
+        if (dist < minDist) { minDist = dist; closest = items[i]; }
+      }
+      if (closest) closest.classList.add('selected');
+    }
+
+    // ============ DATE UTILS ============
+    function setQuickDate(type) {
+      const now = new Date();
+      if (type === 'yesterday') { now.setDate(now.getDate() - 1); }
+      const dateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+      document.getElementById('museumDateInput').value = dateStr;
+      updateDateDisplay();
+    }
+
+    function updateDateDisplay() {
+      const val = document.getElementById('museumDateInput').value;
+      const textEl = document.getElementById('dateDisplayText');
+      const subEl = document.getElementById('dateDisplaySub');
+      if (val) {
+        const parts = val.split('-');
+        const d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+        const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
+        textEl.textContent = parseInt(parts[1]) + '月' + parseInt(parts[2]) + '日';
+        textEl.className = 'text-sm text-[#4A3D32] font-semibold';
+        subEl.textContent = parseInt(parts[0]) + '年 ' + weekdays[d.getDay()];
+        subEl.classList.remove('hidden');
+      } else {
+        textEl.textContent = '选择参观日期';
+        textEl.className = 'text-sm text-[#C4BDB3] font-medium';
+        subEl.classList.add('hidden');
+      }
+    }
+
+    function rateStar(rating) {
+      selectedRating = rating;
+      const buttons = document.querySelectorAll('#starRating .star-btn svg');
+      for (let i = 0; i < buttons.length; i++) {
+        if (i < rating) {
+          buttons[i].setAttribute('fill', '#C49B6C');
+          buttons[i].setAttribute('stroke', '#C49B6C');
+        } else {
+          buttons[i].setAttribute('fill', 'none');
+          buttons[i].setAttribute('stroke', '#E0D8CB');
+        }
+      }
+    }
+
+    // ============ CAMERA ============
+    let cameraStream = null;
+    let cameraFacing = 'environment'; // 'user' for front, 'environment' for back
+    let cameraFlash = false;
+
+    function openCamera() {
+      document.getElementById('cameraModal').classList.remove('hidden');
+      document.getElementById('cameraError').classList.add('hidden');
+      startCameraStream(cameraFacing);
+    }
+
+    function closeCamera() {
+      stopCamera();
+      document.getElementById('cameraModal').classList.add('hidden');
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(function(t) { t.stop(); });
+        cameraStream = null;
+      }
+      var video = document.getElementById('cameraVideo');
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+    }
+
+    function startCameraStream(facing) {
+      stopCamera();
+      var constraints = {
+        video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } },
+        audio: false
+      };
+      navigator.mediaDevices.getUserMedia(constraints)
+        .then(function(stream) {
+          cameraStream = stream;
+          var video = document.getElementById('cameraVideo');
+          video.srcObject = stream;
+          video.play().catch(function() {});
+          document.getElementById('cameraError').classList.add('hidden');
+          // Apply flash if supported
+          applyFlash();
+        })
+        .catch(function(err) {
+          console.warn('Camera access failed:', err);
+          document.getElementById('cameraError').classList.remove('hidden');
+          // Fallback for mobile: try the capture input
+          if (facing === 'environment') {
+            document.getElementById('cameraInput').click();
+            closeCamera();
+          }
+        });
+    }
+
+    function flipCamera() {
+      cameraFacing = (cameraFacing === 'environment') ? 'user' : 'environment';
+      cameraFlash = false;
+      updateFlashIcon();
+      startCameraStream(cameraFacing);
+    }
+
+    function toggleFlash() {
+      if (cameraFacing !== 'environment') return; // front camera usually no flash
+      cameraFlash = !cameraFlash;
+      updateFlashIcon();
+      applyFlash();
+    }
+
+    function applyFlash() {
+      if (cameraStream) {
+        var tracks = cameraStream.getVideoTracks();
+        if (tracks.length > 0) {
+          var track = tracks[0];
+          if (track.applyConstraints && typeof track.applyConstraints === 'function') {
+            track.applyConstraints({ advanced: [{ torch: cameraFlash }] }).catch(function() {});
+          }
+        }
+      }
+    }
+
+    function updateFlashIcon() {
+      var btn = document.getElementById('flashBtn');
+      var icon = btn.querySelector('svg');
+      if (cameraFlash) {
+        icon.setAttribute('stroke', '#FFD700');
+        icon.setAttribute('fill', '#FFD700');
+        icon.setAttribute('fill-opacity', '0.3');
+      } else {
+        icon.setAttribute('stroke', 'white');
+        icon.setAttribute('fill', 'none');
+      }
+    }
+
+    function capturePhoto() {
+      if (!cameraStream) return;
+
+      var video = document.getElementById('cameraVideo');
+      // Ensure video is ready
+      if (!video.videoWidth || !video.videoHeight) {
+        alert('摄像头未就绪，请稍后再试');
+        return;
+      }
+
+      // Flash animation on capture button
+      var captureBtn = document.getElementById('captureBtn');
+      captureBtn.style.transform = 'scale(0.85)';
+      captureBtn.style.opacity = '0.6';
+      setTimeout(function() {
+        captureBtn.style.transform = '';
+        captureBtn.style.opacity = '';
+      }, 150);
+
+      var canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      var ctx = canvas.getContext('2d');
+
+      // Flip horizontally for front camera
+      if (cameraFacing === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Use toDataURL for reliability (synchronous, no callback issues)
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+
+      // Convert data URL to Blob then File
+      var byteString = atob(dataUrl.split(',')[1]);
+      var mimeString = dataUrl.split(',')[0].split(':')[1].split(';')[0];
+      var ab = new ArrayBuffer(byteString.length);
+      var ia = new Uint8Array(ab);
+      for (var i = 0; i < byteString.length; i++) {
+        ia[i] = byteString.charCodeAt(i);
+      }
+      var blob = new Blob([ab], { type: mimeString });
+      var file = new File([blob], 'camera-capture-' + Date.now() + '.jpg', { type: 'image/jpeg' });
+      selectedPhotoFile = file;
+      processedPhotoDataUrl = null;
+
+      closeCamera();
+
+      // Show preview and start VisionKit-style extraction
+      document.getElementById('photoOptions').classList.add('hidden');
+      document.getElementById('photoPreviewArea').classList.remove('hidden');
+      document.getElementById('photoPreview').classList.add('hidden');
+      document.getElementById('checkeredBg').classList.add('hidden');
+      document.getElementById('photoProcessing').classList.remove('hidden');
+      document.getElementById('photoProcessing').classList.add('flex');
+      document.getElementById('photoRaw').classList.remove('hidden');
+      document.getElementById('photoRaw').src = dataUrl;
+
+      document.getElementById('entryFormFields').classList.remove('hidden');
+      document.getElementById('saveEntryBtn').classList.remove('hidden');
+
+      processImageBackground(file);
+    }
+
+    // ============ PHOTO HANDLING ============
+    let selectedPhotoFile = null;
+    let processedPhotoDataUrl = null;
+    let bgRemovalPreloaded = false;
+    let _bgRemovalModulePromise = null;
+
+    // Dynamically import background removal module (cached, only loads once)
+    function _ensureBgRemoval() {
+      if (!_bgRemovalModulePromise) {
+        _bgRemovalModulePromise = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs')
+          .then(function(mod) { return mod; });
+      }
+      return _bgRemovalModulePromise;
+    }
+
+    // Eagerly download the AI model in background
+    function preloadBgRemoval() {
+      if (bgRemovalPreloaded) return;
+      _ensureBgRemoval().then(function(mod) {
+        var preloadFn = mod.preload;
+        if (typeof preloadFn === 'function') {
+          preloadFn({ model: 'isnet_quint8' }).then(function() {
+            bgRemovalPreloaded = true;
+          }).catch(function() {});
+        }
+      }).catch(function() {});
+    }
+
+    function handlePhotoSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      selectedPhotoFile = file;
+      processedPhotoDataUrl = null;
+
+      // Show preview area and raw photo
+      document.getElementById('photoOptions').classList.add('hidden');
+      document.getElementById('photoPreviewArea').classList.remove('hidden');
+      document.getElementById('photoPreview').classList.add('hidden');
+      document.getElementById('checkeredBg').classList.add('hidden');
+      document.getElementById('photoProcessing').classList.remove('hidden');
+      document.getElementById('photoProcessing').classList.add('flex');
+      document.getElementById('photoRaw').classList.remove('hidden');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('photoRaw').src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+
+      document.getElementById('entryFormFields').classList.remove('hidden');
+      document.getElementById('saveEntryBtn').classList.remove('hidden');
+
+      // Start background removal immediately (VisionKit-style)
+      processImageBackground(file);
+    }
+
+    async function processImageBackground(file) {
+      try {
+        var mod = await _ensureBgRemoval();
+        var imageUrl = URL.createObjectURL(file);
+        var blob = await mod.removeBackground(imageUrl, {
+          model: 'isnet_quint8',
+          output: { format: 'image/png', quality: 0.9 },
+          progress: function(key, current, total) {
+            var procText = document.querySelector('#photoProcessing p:first-of-type');
+            if (procText && key === 'download') {
+              procText.textContent = '正在加载模型 ' + Math.round(current / total * 100) + '%';
+            }
+          }
+        });
+        URL.revokeObjectURL(imageUrl);
+        var reader = new FileReader();
+        reader.onloadend = function() {
+          processedPhotoDataUrl = reader.result;
+          finishPhotoProcessing(reader.result);
+        };
+        reader.readAsDataURL(blob);
+      } catch (e) {
+        console.warn('Background removal failed, using original photo', e);
+        var reader = new FileReader();
+        reader.onloadend = function() {
+          processedPhotoDataUrl = reader.result;
+          finishPhotoProcessing(reader.result);
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function finishPhotoProcessing(dataUrl) {
+      document.getElementById('photoProcessing').classList.add('hidden');
+      document.getElementById('photoProcessing').classList.remove('flex');
+      document.getElementById('photoRaw').classList.add('hidden');
+      document.getElementById('checkeredBg').classList.remove('hidden');
+      const preview = document.getElementById('photoPreview');
+      preview.src = dataUrl;
+      preview.classList.remove('hidden');
+      // Re-init lucide icons for the re-select buttons
+      lucide.createIcons();
+    }
+
+    // ============ SAVE ENTRY ============
+    function saveEntry() {
+      const museumName = document.getElementById('museumNameInput').value.trim();
+      const dateVal = document.getElementById('museumDateInput').value;
+      const noteVal = document.getElementById('museumNoteInput').value.trim();
+      if (!museumName) { alert('请输入博物馆名称'); return; }
+      if (!dateVal) { alert('请选择参观日期'); return; }
+
+      const saveBtn = document.getElementById('saveEntryBtn');
+      const btnText = document.getElementById('saveBtnText');
+      const btnLoading = document.getElementById('saveBtnLoading');
+
+      function finishSave(stickerDataUrl) {
+        const newId = journalData.length > 0 ? Math.max.apply(null, journalData.map(function(e) { return e.id; })) + 1 : 1;
+        const stamps = [museumName];
+        const entry = {
+          id: newId,
+          date: dateVal,
+          museum: museumName,
+          stamps: stamps,
+          rating: selectedRating || 3,
+          note: noteVal || '在' + museumName + '度过了一段美好的时光。',
+          image: 'photo-' + (newId % 20),
+          color: '#7C5C3E',
+          stickerImg: stickerDataUrl || null
+        };
+        journalData.unshift(entry);
+        saveToStorage();
+        closeAddEntry();
+        renderCalendar();
+        renderJournalEntries();
+        renderStampCollection();
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          btnText.classList.remove('hidden');
+          btnLoading.classList.add('hidden');
+          btnLoading.classList.remove('flex');
+          btnText.textContent = '保存记录';
+        }
+      }
+
+      if (processedPhotoDataUrl) {
+        finishSave(processedPhotoDataUrl);
+      } else if (selectedPhotoFile) {
+        // Fallback: process on save if not done yet
+        saveBtn.disabled = true;
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        btnLoading.classList.add('flex');
+
+        const imageUrl = URL.createObjectURL(selectedPhotoFile);
+        _ensureBgRemoval().then(function(mod) {
+          return mod.removeBackground(imageUrl, {
+            model: 'isnet_quint8',
+            output: { format: 'image/png', quality: 0.9 }
+          });
+        }).then(function(blob) {
+          URL.revokeObjectURL(imageUrl);
+          const reader = new FileReader();
+          reader.onloadend = function() {
+            finishSave(reader.result);
+          };
+          reader.readAsDataURL(blob);
+        }).catch(function(err) {
+          console.warn('Background removal failed, using original photo', err);
+          URL.revokeObjectURL(imageUrl);
+          const reader = new FileReader();
+          reader.onloadend = function() {
+            finishSave(reader.result);
+          };
+          reader.readAsDataURL(selectedPhotoFile);
+        });
+      } else {
+        finishSave(null);
+      }
+    }
+
+    // ============ LOCATE / GPS ============
+    function openLocatePicker() {
+      const html = '<div class="absolute inset-0 bg-[#4A3D32]/30 backdrop-blur-sm z-[60] flex items-end justify-center" id="locateModal"><div class="w-full bg-white rounded-t-[32px] p-6 shadow-2xl animate-slide-up"><div class="w-8 h-1 bg-[#E0D8CB] rounded-full mx-auto mb-5"></div><h3 class="text-lg font-semibold text-[#4A3D32] font-handwriting tracking-tight mb-4">定位博物馆</h3><div class="flex gap-2 mb-4"><button class="flex-1 py-3 bg-[#7C5C3E] text-white rounded-xl text-sm font-semibold tracking-tight hover:bg-[#6B4F34] transition-colors cursor-pointer flex items-center justify-center gap-2" onclick="locateByGPS()"><i data-lucide="navigation" class="w-4 h-4" stroke-width="1.5"></i> GPS定位</button></div><div class="flex gap-2 mb-4"><input type="text" id="addressSearchInput" placeholder="输入地址搜索附近博物馆..." class="flex-1 px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl text-sm text-[#4A3D32] placeholder-[#C4BDB3] focus:outline-none focus:border-[#C49B6C] transition-all"><button class="px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl text-sm font-medium text-[#8C8076] hover:bg-[#EDE8E0] transition-colors cursor-pointer" onclick="locateByAddress()"><i data-lucide="search" class="w-4 h-4" stroke-width="1.5"></i></button></div><div id="locateResults" class="max-h-[300px] overflow-y-auto"></div><div id="locateLoading" class="hidden text-center py-8"><div class="animate-spin w-8 h-8 border-2 border-[#C49B6C] border-t-transparent rounded-full mx-auto mb-3"></div><p class="text-sm text-[#B8AFA5]">正在搜索附近的博物馆...</p></div><button class="w-full mt-4 py-3 text-[#B8AFA5] text-sm font-medium hover:text-[#8C8076] transition-colors cursor-pointer" onclick="document.getElementById(\'locateModal\').remove()">取消</button></div></div>';
+      document.getElementById('app').insertAdjacentHTML('beforeend', html);
+      lucide.createIcons();
+      setTimeout(function() {
+        const input = document.getElementById('addressSearchInput');
+        if (input) {
+          input.addEventListener('keydown', function(e) { if (e.key === 'Enter') locateByAddress(); });
+        }
+      }, 100);
+    }
+
+    function locateByGPS() {
+      setLocateLoading(true);
+      if (!navigator.geolocation) {
+        handleLocateError('您的浏览器不支持GPS定位');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function(pos) { searchNearbyMuseums(pos.coords.latitude, pos.coords.longitude); },
+        function(err) { handleLocateError('GPS定位失败: ' + err.message); },
+        { timeout: 10000, enableHighAccuracy: true }
+      );
+    }
+
+    function locateByAddress() {
+      const query = document.getElementById('addressSearchInput').value.trim();
+      if (!query) { alert('请输入地址'); return; }
+      setLocateLoading(true);
+      fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=1')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.length === 0) { handleLocateError('未找到该地址'); return; }
+          searchNearbyMuseums(parseFloat(data[0].lat), parseFloat(data[0].lon));
+        })
+        .catch(function() { handleLocateError('地址查询失败'); });
+    }
+
+    function searchNearbyMuseums(lat, lon) {
+      const query = '[tourism=museum]';
+      const url = 'https://overpass-api.de/api/interpreter?data=[out:json];node' + query + '(around:5000,' + lat + ',' + lon + ');out 10;';
+      fetch(url)
+        .then(function(r) { return r.json(); })
+        .then(function(data) { handleMuseumResults(data, lat, lon); })
+        .catch(function() {
+          fetch('https://nominatim.openstreetmap.org/search?format=json&q=museum&limit=10&lat=' + lat + '&lon=' + lon + '&bounded=1')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              if (data.length === 0) { handleLocateError('附近未找到博物馆'); return; }
+              showMuseumPicker(data);
+            })
+            .catch(function() { handleLocateError('搜索失败，请手动输入博物馆名称'); });
+        });
+    }
+
+    function handleMuseumResults(data, lat, lon) {
+      setLocateLoading(false);
+      const museums = [];
+      if (data.elements) {
+        data.elements.forEach(function(el) {
+          if (el.tags && el.tags.name) {
+            museums.push({ display_name: el.tags.name, name: el.tags.name, lat: el.lat, lon: el.lon });
+          }
+        });
+      }
+      if (museums.length === 0) {
+        fetch('https://nominatim.openstreetmap.org/search?format=json&q=museum&limit=10&lat=' + lat + '&lon=' + lon + '&bounded=1')
+          .then(function(r) { return r.json(); })
+          .then(function(nData) {
+            if (nData.length === 0) { handleLocateError('附近未找到博物馆'); return; }
+            showMuseumPicker(nData);
+          })
+          .catch(function() { handleLocateError('搜索失败，请手动输入博物馆名称'); });
+      } else {
+        showMuseumPicker(museums);
+      }
+    }
+
+    function handleLocateError(msg) {
+      setLocateLoading(false);
+      alert(msg);
+    }
+
+    function setLocateLoading(loading) {
+      const el = document.getElementById('locateLoading');
+      const results = document.getElementById('locateResults');
+      if (el) { if (loading) { el.classList.remove('hidden'); } else { el.classList.add('hidden'); } }
+      if (results && loading) { results.innerHTML = ''; }
+    }
+
+    function showMuseumPicker(museums) {
+      setLocateLoading(false);
+      const container = document.getElementById('locateResults');
+      if (!container) return;
+      let html = '<p class="text-xs font-semibold text-[#B8AFA5] mb-2">找到 ' + museums.length + ' 个博物馆</p>';
+      museums.forEach(function(m) {
+        const name = m.display_name || m.name || '未知博物馆';
+        const shortName = name.split(',')[0].trim();
+        html += "<button class='w-full text-left px-4 py-3 bg-[#F5F2EB] rounded-xl mb-2 hover:bg-[#EDE8E0] transition-colors cursor-pointer border border-[#E6E1D8]' onclick=\"document.getElementById('museumNameInput').value='" + shortName.replace(/'/g, "\\'") + "';document.getElementById('locateModal').remove();\"><p class='text-sm font-medium text-[#4A3D32]'>" + shortName + "</p><p class='text-[10px] text-[#B8AFA5] mt-0.5 truncate'>" + name + "</p></button>";
+      });
+      container.innerHTML = html;
+    }
+
+    // ============ SEARCH ============
+    function openSearch() {
+      const html = '<div class="absolute inset-0 bg-[#4A3D32]/30 backdrop-blur-sm z-[60] flex items-end justify-center" id="searchModal"><div class="w-full bg-white rounded-t-[32px] p-6 shadow-2xl animate-slide-up max-h-[80vh] flex flex-col"><div class="w-8 h-1 bg-[#E0D8CB] rounded-full mx-auto mb-5"></div><h3 class="text-lg font-semibold text-[#4A3D32] font-handwriting tracking-tight mb-4">搜索记录</h3><div class="flex gap-2 mb-4"><input type="text" id="searchInput" placeholder="搜索博物馆、印章、心得..." class="flex-1 px-4 py-3 bg-[#F5F2EB] border border-[#E6E1D8] rounded-xl text-sm text-[#4A3D32] placeholder-[#C4BDB3] focus:outline-none focus:border-[#C49B6C] transition-all"><button class="px-4 py-3 bg-[#7C5C3E] text-white rounded-xl text-sm font-semibold hover:bg-[#6B4F34] transition-colors cursor-pointer" onclick="performSearch()"><i data-lucide="search" class="w-4 h-4" stroke-width="1.5"></i></button></div><div id="searchResults" class="flex-1 overflow-y-auto"></div><button class="w-full mt-4 py-3 text-[#B8AFA5] text-sm font-medium hover:text-[#8C8076] transition-colors cursor-pointer" onclick="document.getElementById(\'searchModal\').remove()">取消</button></div></div>';
+      document.getElementById('app').insertAdjacentHTML('beforeend', html);
+      lucide.createIcons();
+      setTimeout(function() {
+        const input = document.getElementById('searchInput');
+        if (input) {
+          input.addEventListener('keydown', function(e) { if (e.key === 'Enter') performSearch(); });
+          input.focus();
+        }
+      }, 100);
+    }
+
+    function performSearch() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const container = document.getElementById('searchResults');
+      if (!query) { container.innerHTML = '<p class="text-center text-sm text-[#B8AFA5] py-8">请输入搜索关键词</p>'; return; }
+      const results = journalData.filter(function(e) {
+        return e.museum.toLowerCase().indexOf(query) > -1 ||
+               e.note.toLowerCase().indexOf(query) > -1 ||
+               e.stamps.some(function(s) { return s.toLowerCase().indexOf(query) > -1; }) ||
+               e.date.indexOf(query) > -1;
+      });
+      if (results.length === 0) {
+        container.innerHTML = '<div class="text-center py-12"><div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-[#F5F2EB] border border-[#E6E1D8] flex items-center justify-center"><i data-lucide="search-x" class="w-6 h-6 text-[#D5CEC3]" stroke-width="1.5"></i></div><p class="text-sm text-[#B8AFA5]">未找到匹配的记录</p></div>';
+        lucide.createIcons();
+        return;
+      }
+      let html = '';
+      results.forEach(function(entry) {
+        const dateObj = new Date(entry.date);
+        const dateDisplay = dateObj.getFullYear() + '年' + (dateObj.getMonth()+1) + '月' + dateObj.getDate() + '日';
+        html += '<div class="bg-[#F5F2EB] rounded-xl p-4 mb-2 border border-[#E6E1D8]/60 cursor-pointer hover:border-[#D5CEC3] transition-all" onclick="document.getElementById(\'searchModal\').remove();openDetail(' + entry.id + ')"><div class="flex items-center justify-between mb-1"><h4 class="text-sm font-semibold text-[#4A3D32] font-handwriting">' + entry.museum + '</h4><span class="text-[10px] text-[#B8AFA5]">' + dateDisplay + '</span></div><p class="text-xs text-[#8C8076] line-clamp-2">' + entry.note + '</p></div>';
+      });
+      container.innerHTML = html;
+    }
+
+    // ============ LONG PRESS / CONTEXT MENU ============
+    let longPressTimer = null;
+    let longPressTarget = null;
+    let contextMenuEntryId = null;
+    let isLongPress = false;
+
+    function initLongPress() {
+      const cards = document.querySelectorAll('.day-card-el');
+      cards.forEach(function(card) {
+        if (card.dataset.longPressInit) return;
+        card.dataset.longPressInit = '1';
+        card.addEventListener('touchstart', handleTouchStart, {passive: false});
+        card.addEventListener('touchend', handleTouchEnd);
+        card.addEventListener('touchmove', handleTouchMove);
+        card.addEventListener('mousedown', handleMouseDown);
+        card.addEventListener('mouseup', handleMouseUp);
+        card.addEventListener('mouseleave', handleMouseLeave);
+      });
+    }
+
+    function handleTouchStart(e) {
+      if (e.target.closest('.day-card-el')) {
+        const card = e.target.closest('.day-card-el');
+        if (card.dataset.hasEntry !== 'true') return;
+        longPressTarget = card;
+        isLongPress = false;
+        longPressTimer = setTimeout(function() {
+          isLongPress = true;
+          const entryId = parseInt(longPressTarget.dataset.entryId);
+          if (entryId) showContextMenu(entryId, e);
+        }, 500);
+      }
+    }
+
+    function handleTouchEnd(e) {
+      clearTimeout(longPressTimer);
+      if (isLongPress) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+
+    function handleTouchMove() {
+      clearTimeout(longPressTimer);
+    }
+
+    function handleMouseDown(e) {
+      if (e.target.closest('.day-card-el')) {
+        const card = e.target.closest('.day-card-el');
+        if (card.dataset.hasEntry !== 'true') return;
+        longPressTarget = card;
+        isLongPress = false;
+        longPressTimer = setTimeout(function() {
+          isLongPress = true;
+          const entryId = parseInt(longPressTarget.dataset.entryId);
+          if (entryId) showContextMenu(entryId, e);
+        }, 500);
+      }
+    }
+
+    function handleMouseUp() {
+      clearTimeout(longPressTimer);
+    }
+
+    function handleMouseLeave() {
+      clearTimeout(longPressTimer);
+    }
+
+    function showContextMenu(entryId, e) {
+      contextMenuEntryId = entryId;
+      const menu = document.getElementById('contextMenu');
+      const app = document.getElementById('app');
+      const appRect = app.getBoundingClientRect();
+      let x, y;
+      if (e.touches) {
+        x = e.touches[0].clientX - appRect.left;
+        y = e.touches[0].clientY - appRect.top;
+      } else {
+        x = e.clientX - appRect.left;
+        y = e.clientY - appRect.top;
+      }
+      if (x + 170 > appRect.width) x = appRect.width - 180;
+      if (y + 140 > appRect.height) y = y - 150;
+      menu.style.left = x + 'px';
+      menu.style.top = y + 'px';
+      menu.classList.remove('hidden');
+      setTimeout(function() {
+        document.addEventListener('click', closeContextMenu, {once: true});
+        document.addEventListener('touchstart', closeContextMenu, {once: true});
+      }, 50);
+    }
+
+    function closeContextMenu() {
+      document.getElementById('contextMenu').classList.add('hidden');
+      contextMenuEntryId = null;
+    }
+
+    function contextAction(action) {
+      const id = contextMenuEntryId;
+      closeContextMenu();
+      if (!id) return;
+      if (action === 'share') {
+        shareEntry(id);
+      } else if (action === 'delete') {
+        deleteDetailEntry(id);
+      }
+    }
+
+
+    document.addEventListener('click', function(e) {
+      if (e.target.id === 'dayDetailModal') closeDayDetail();
+      if (e.target.id === 'detailModal') closeDetail();
+      if (e.target.id === 'addEntryModal') closeAddEntry();
+    });
+
+    init().catch(function(e) { console.warn('初始化失败', e); });
+  </script>
+</body>
+</html>
