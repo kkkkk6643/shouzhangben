@@ -1765,7 +1765,7 @@
       _ensureBgRemoval().then(function(mod) {
         var preloadFn = mod.preload;
         if (typeof preloadFn === 'function') {
-          preloadFn({ model: 'isnet_quint8' }).then(function() {
+          preloadFn({ model: 'isnet_fp16' }).then(function() {
             bgRemovalPreloaded = true;
           }).catch(function() {});
         }
@@ -1805,22 +1805,29 @@
         var mod = await _ensureBgRemoval();
         var imageUrl = URL.createObjectURL(file);
         var blob = await mod.removeBackground(imageUrl, {
-          model: 'isnet_quint8',
-          output: { format: 'image/png', quality: 0.9 },
+          model: 'isnet_fp16',
+          output: { format: 'image/png', quality: 1.0 },
           progress: function(key, current, total) {
             var procText = document.querySelector('#photoProcessing p:first-of-type');
-            if (procText && key === 'download') {
-              procText.textContent = '正在加载模型 ' + Math.round(current / total * 100) + '%';
+            if (!procText) return;
+            if (key === 'download') {
+              procText.textContent = '正在下载模型 ' + Math.round(current / total * 100) + '%';
+            } else if (key.indexOf('compute') === 0) {
+              procText.textContent = '正在提取主体轮廓...';
             }
           }
         });
         URL.revokeObjectURL(imageUrl);
+
+        // Post-process: clean up alpha channel for sharper, cleaner edges
+        var refinedBlob = await refineAlphaChannel(blob, file);
+
         var reader = new FileReader();
         reader.onloadend = function() {
           processedPhotoDataUrl = reader.result;
           finishPhotoProcessing(reader.result);
         };
-        reader.readAsDataURL(blob);
+        reader.readAsDataURL(refinedBlob);
       } catch (e) {
         console.warn('Background removal failed, using original photo', e);
         var reader = new FileReader();
@@ -1830,6 +1837,53 @@
         };
         reader.readAsDataURL(file);
       }
+    }
+
+    // Clean up alpha channel for sharper edges, fewer artifacts
+    function refineAlphaChannel(blob, originalFile) {
+      return new Promise(function(resolve) {
+        var img = new Image();
+        img.onload = function() {
+          var w = img.width;
+          var h = img.height;
+          if (w === 0 || h === 0) { resolve(blob); return; }
+
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          var imageData = ctx.getImageData(0, 0, w, h);
+          var data = imageData.data;
+
+          // Alpha threshold cleanup — removes background noise & solidifies foreground
+          for (var i = 0; i < data.length; i += 4) {
+            var a = data[i + 3];
+            if (a < 18) {
+              // Noise / residual background → fully transparent
+              data[i + 3] = 0;
+            } else if (a < 50) {
+              // Faint edge artifacts → aggressively dampen
+              data[i + 3] = Math.round(a * 0.25);
+            } else if (a > 240) {
+              // Solid foreground → fully opaque
+              data[i + 3] = 255;
+            }
+            // Transition zone (50-240): keep natural soft edge
+          }
+
+          ctx.putImageData(imageData, 0, 0);
+          canvas.toBlob(function(result) {
+            if (result) {
+              resolve(result);
+            } else {
+              resolve(blob); // Fallback to unrefined
+            }
+          }, 'image/png');
+        };
+        img.onerror = function() { resolve(blob); };
+        img.src = URL.createObjectURL(blob);
+      });
     }
 
     function finishPhotoProcessing(dataUrl) {
@@ -1897,16 +1951,18 @@
         const imageUrl = URL.createObjectURL(selectedPhotoFile);
         _ensureBgRemoval().then(function(mod) {
           return mod.removeBackground(imageUrl, {
-            model: 'isnet_quint8',
-            output: { format: 'image/png', quality: 0.9 }
+            model: 'isnet_fp16',
+            output: { format: 'image/png', quality: 1.0 }
           });
         }).then(function(blob) {
+          return refineAlphaChannel(blob, selectedPhotoFile);
+        }).then(function(refinedBlob) {
           URL.revokeObjectURL(imageUrl);
           const reader = new FileReader();
           reader.onloadend = function() {
             finishSave(reader.result);
           };
-          reader.readAsDataURL(blob);
+          reader.readAsDataURL(refinedBlob);
         }).catch(function(err) {
           console.warn('Background removal failed, using original photo', err);
           URL.revokeObjectURL(imageUrl);
